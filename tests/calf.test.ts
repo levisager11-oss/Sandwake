@@ -4,7 +4,17 @@ import { createCalf, type Mood, type Place } from "../src/render/calf";
 import { sewCalf } from "../src/render/calf/body";
 import { carry, newCarried, type Way } from "../src/render/calf/carry";
 import { AT, BASKET, BREAST, EACH, EAR, FLARE, HEAD, HIGH, JOINTS, LEG, LID, LONG, MOST, NECK, spot, STRAP, WIDE } from "../src/render/calf/form";
+import { createCraft } from "../src/render/craft";
 import { back, frame, place } from "../src/render/craft/frame";
+import { FULMAR_KIT } from "../src/render/craft/fulmar";
+import { HERON_KIT } from "../src/render/craft/heron";
+import { jointsFor } from "../src/render/craft/joints";
+import { KESTREL_KIT } from "../src/render/craft/kestrel";
+import { LAMMER_KIT } from "../src/render/craft/lammer";
+import { SHRIKE_KIT } from "../src/render/craft/shrike";
+import { SWIFT_KIT } from "../src/render/craft/swift";
+
+const KITS = { heron: HERON_KIT, swift: SWIFT_KIT, lammer: LAMMER_KIT, shrike: SHRIKE_KIT, fulmar: FULMAR_KIT, kestrel: KESTREL_KIT };
 
 const kid = await createCalf(), bones = (): Float32Array => kid.mesh.skeleton.boneMatrices as Float32Array, EYE = { x: 0, y: 2, z: 5 };
 /** Every point of it that hangs on these joints, where it is now. */
@@ -43,6 +53,15 @@ describe("in its basket", () => {
     kid.hide(); let t = runs({ ...calm, mood: 0.8 }, inBasket()); const high = (): number => Math.max(...[2, 3].map((l) => joint(LEG + l * EACH + 2, spot(l, 2))[1])), before = high(); for (let i = 0; i < 12; i++) kid.show({ ...calm, mood: 0.8, kicks: 1 }, inBasket(), EYE, t += 1 / 60, 1 / 60); expect(high()).toBeGreaterThan(before + 0.3); runs({ ...calm, mood: 0.2 }, inBasket(), 3, t); expect(high()).toBeLessThan(HIGH);
   });
   it("lays its ears back in the wind", () => { const tip = (): number => { const e = joint(EAR, [AT.ear[0] + 0.1, AT.ear[1] + 0.13, AT.ear[2]]), h = joint(HEAD, AT.head); return e[2] - h[2]; }; kid.hide(); runs({ ...calm, mood: 0.2 }, inBasket()); const still = tip(); kid.hide(); runs({ ...calm, mood: 0.2 }, inBasket({ wind: 40 })); expect(tip()).toBeLessThan(still - 0.04); });
+});
+describe("on the back of every aircraft", () => {
+  it("stands on the hull, looks to the rear, moves back for whoever sits down there, and joints of the aircraft stay below 256", () => {
+    for (const [name, kit] of Object.entries(KITS)) {
+      const { z, behind, k, top } = kit.saddle!; expect(top(z), name).toBeGreaterThan(0.1); expect(behind).toBeGreaterThan(z + 0.8); expect(jointsFor(kit.skin.wing.ribs.length), name).toBeLessThanOrEqual(256);
+      const m = createCraft(name as keyof typeof KITS, { fine: false }), out = frame(); m.group.position.set(5, 9, -3); m.group.rotation.set(0, -0.6, 0, "YXZ"); expect(m.saddle!(out)).toBe(true); expect(Math.hypot(out[6], out[7], out[8])).toBeCloseTo(k, 3); const rear = [-Math.sin(0.6), Math.cos(0.6)];
+      expect((out[6] * rear[0] + out[8] * rear[1]) / k, name).toBeGreaterThan(0.9); expect((out[9] - 5) * rear[0] + (out[11] + 3) * rear[1], name).toBeCloseTo(z, 1); expect(out[10] - 9).toBeGreaterThan(0.1); m.seat!(1, true); m.saddle!(out); expect((out[9] - 5) * rear[0] + (out[11] + 3) * rear[1], name).toBeCloseTo(behind, 1); m.inside(true); expect(m.saddle!(out)).toBe(false); expect(m.saddle!(null)).toBe(false); m.dispose();
+    }
+  }, 60000);
 });
 describe("across somebody's shoulders", () => {
   const c = newCarried(), way = (u: number, side: 1 | -1, more: Partial<Way> = {}): Way => ({ u, side, from: back(place(frame(), 0, 0.85, -0.7), -side * Math.PI / 2), size: 1.3, sleeps: 0, looks: [0, 0], strokes: 0, on: 0, waves: 0, neck: kid.neck, t: 0, ...more });

@@ -11,8 +11,8 @@ import { paintCoat } from "./coat";
 import { BASKET, clamp, HIGH, JOINTS, LID, LONG, mix, NECK, smooth, STRAP, STRAW } from "./form";
 import { BACK, bend, BRUSH, EARS, FACE, FEET, hide, melt, mixed, newBones, NUMBERS, POSES, spotOn, tell, THROAT, type Held, type P3, type Pose } from "./pose";
 
-/** How it is. `mood`: how frightened, 0 to 1; `warns`: it draws itself up and will kick in a moment; `kicks`: how far its legs are out, 0 to 1, to the side `side`. */
-export interface Mood { mood: number; warns: boolean; kicks: number; side: number }
+/** How it is. `mood`: how frightened, 0 to 1; `warns`: it draws itself up and will kick in a moment; `kicks`: how far its legs are out, 0 to 1, to the side `side`. `peeks`: under way it lifts its head now and then to see where it is being taken, however calm it is. */
+export interface Mood { mood: number; warns: boolean; kicks: number; side: number; peeks?: boolean }
 /** Where it is, in the scene. */
 export interface Place {
   /** The foot of the basket: x to the left of whoever lies in it, y up, z where they look; and how large it is there. Null: no basket is seen. */
@@ -61,13 +61,13 @@ export async function createCalf(): Promise<Calf> {
     show(q, at, eye, t, dt) {
       const { held } = at, h = Math.min(0.1, dt), to = (a: number, b: number, rate: number): number => fresh ? b : a + (b - a) * (1 - Math.exp(-rate * h)); fear = to(fear, q.mood, 4); const near = at.sees && !held ? 1 : 0; reach = to(reach, near, 2.6);
       // Asleep, until something frightens it; awake at once, and slowly asleep again. From here on it presses itself into the corner. (Whoever takes it out of the basket does it so gently that it sleeps on.)
-      const wants = Math.max(smooth(0.05, 0.16, fear), 0); wakes = to(wakes, wants, wants > wakes ? 5 : 0.5); hides = to(hides, held ? 0 : smooth(0.34, 0.58, fear) * (1 - 0.8 * reach), 4); up = to(up, q.warns ? 1 : 0, 9);
+      const wants = Math.max(smooth(0.05, 0.16, fear), q.peeks ? smooth(-0.25, 0.05, Math.sin(t * 0.16 + 1.2)) : 0); wakes = to(wakes, wants, wants > wakes ? 5 : 0.5); hides = to(hides, held ? 0 : smooth(0.34, 0.58, fear) * (1 - 0.8 * reach), 4); up = to(up, q.warns ? 1 : 0, 9);
       if (q.kicks > leaps) { leaps = q.kicks; side = q.side < 0 ? -1 : 1; } else leaps = to(leaps, q.kicks, 9);
       const rough = held?.struggles ?? 0, shivers = (0.35 * hides + 0.65 * up) * (0.6 + 0.4 * fear), shake = (n: number): number => shivers * Math.sin(t * (47 + 7 * n) + n * 2.1), awake = wakes * (1 - hides), blows = clamp(at.wind / 40, 0, 1);
       // It looks about, now here, now there, and stays there for a while; frightened it does so quickly.
       const pace = 0.42 + 0.9 * smooth(0.12, 0.3, fear), beat = Math.floor(t * pace), way = (n: number): number => { const s = Math.sin(n * 127.1 + 3.7) * 43758.5; return (s - Math.floor(s)) * 2 - 1; }, turn0 = mix(way(beat - 1), way(beat), smooth(0, 0.35, t * pace - beat)), nod0 = mix(way(beat + 40), way(beat + 41), smooth(0.05, 0.4, t * pace - beat));
       const wish = mixed(want, POSES.asleep, POSES.awake, wakes); mixed(wish, wish, POSES.hides, hides); if (leaps > 0.02) mixed(wish, wish, POSES.kicks, smooth(0, 0.5, leaps));
-      if (held) { mixed(wish, wish, POSES.hangs, held.hangs); mixed(wish, wish, POSES.across, held.across); }
+      if (held) { mixed(wish, wish, POSES.hangs, held.hangs); /* (Asleep its head hangs, too.) */ wish[THROAT] += 1.15 * held.hangs * (1 - wakes); wish[FACE] += 0.25 * held.hangs * (1 - wakes); mixed(wish, wish, POSES.across, held.across); }
       wish[THROAT + 1] += 0.55 * turn0 * awake * (1 - reach); wish[THROAT] += 0.14 * nod0 * awake; wish[FACE + 1] += 0.45 * turn0 * awake * (1 - 0.6 * reach); wish[FACE] += 0.16 * nod0 * awake + 0.10 * Math.sin(t * 1.5) * rough; wish[THROAT] += 0.05 * shake(5);
       if (at.sees && reach > 0 && !fresh) {
         // (Its own neck knows where the hand is: turned into the space of its breast.)
@@ -87,7 +87,7 @@ export async function createCalf(): Promise<Calf> {
       if (at.gone) { for (let j = BASKET + 1; j < STRAP; j++) hide(m, j); hide(m, LID); }
       else {
         if (held) copy(middle, held.middle); else {
-          spotOn(wicker, LIES[0] + 0.085 * hides + 0.010 * shake(4), LIES[1] + breath + 0.015 * hides + 0.03 * up + 0.035 * awake + 0.20 * leaps, LIES[2] - 0.02 * hides, size, p); copy(middle, wicker); middle.set(p, 9); back(middle, 0.22 * (1 - wakes) - 0.50 * hides); lift(middle, -0.38 * side * leaps + 0.05 * hides); pitch(middle, -0.06 * awake + 0.40 * leaps); copy(lies, middle);
+          spotOn(wicker, LIES[0] + 0.085 * hides + 0.010 * shake(4), LIES[1] + breath + 0.015 * hides + 0.03 * up + 0.105 * awake + 0.20 * leaps, LIES[2] - 0.02 * hides, size, p); copy(middle, wicker); middle.set(p, 9); back(middle, 0.22 * (1 - wakes) - 0.50 * hides); lift(middle, -0.38 * side * leaps + 0.05 * hides); /* (Awake it sits up, or one would see nothing of it from behind.) */ pitch(middle, -0.34 * awake + 0.40 * leaps); copy(lies, middle);
         }
         bend(bones, middle, held ? held.size : size, now, held ? held.by : null); for (let j = BASKET + 1; j < STRAP; j++) tell(m, j, bones.at[j], bones.size);
         // (Now and then it blinks.)
