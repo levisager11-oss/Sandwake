@@ -241,10 +241,10 @@ export function createCourse(o: {
   }
 
   /** How many raiders wait on a leg: in a group the same for all, see pack.ts. */
-  const raiders = (leg: number, danger: Danger): number => given?.great ? 0 : Math.max(settings.raiders && !daily ? 1 : 0, dared(raidersOn(given?.seed ?? journey.seed, leg, false, given?.many), danger, given?.seed ?? journey.seed, leg));
+  const raiders = (leg: number, danger: Danger, task?: Way["task"]["type"]): number => given?.great || task === "animal" /* (What has to be kept calm cannot be, with somebody after it.) */ ? 0 : Math.max(settings.raiders && !daily ? 1 : 0, dared(raidersOn(given?.seed ?? journey.seed, leg, false, given?.many), danger, given?.seed ?? journey.seed, leg));
   /** Two new darts at every haven, for the one that carries any. */
   function prey(): void {
-    const { darts } = o.craft(), many = raiders(run.leg, way?.danger ?? 0);
+    const { darts } = o.craft(), many = raiders(run.leg, way?.danger ?? 0, way?.task.type);
     raid = many || darts ? newRaid(run, o.flight(), given?.seed ?? journey.seed, many, darts, given ?? undefined) : null; shaken = 0;
   }
   function setOut(next: Run): void { moor = null; run = next; world = run.world; calm = false; tables = run.from ? [run.goal, run.from] : [run.goal]; empty = 0; stage = "result"; plated = false; legUi.hide(); havenUi.hide(); prey(); won0 = null; stuck = 0; freight = journey.cargo && way && !next.free ? newFreight(way, { seed: given?.seed ?? journey.seed, leg: next.leg }) : null; list = [];

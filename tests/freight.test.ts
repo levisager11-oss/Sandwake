@@ -63,7 +63,9 @@ describe("a frightened animal", () => {
     // Then quietly on: after some twenty seconds nothing is left of it.
     let calm = 0; const p = trip("animal", 75, (f, c, t) => { if (t < 35) wild(f, c, t); }, "heron", (q) => { if (q.run.time > 60) calm = Math.max(calm, q.q.mood); }); expect(p.q.worst).toBeGreaterThan(KICKS); expect(calm).toBeLessThan(0.3);
     expect(trip("animal", 30, dives).q.worst).toBeGreaterThan(0.4);
-    const hunted = { raiders: [{ done: false, far: 300, mood: "hunts" }] } as unknown as Raid; expect(trip("animal", 8, undefined, "heron", undefined, hunted).q.worst).toBeGreaterThan(0.5);
+    // (A raider close by: it no longer sleeps, but whoever flies on quietly has a quarter of a minute to get away; from farther off it does not smell them.)
+    const hunted = (far: number): Raid => ({ raiders: [{ done: false, far, mood: "hunts" }] }) as unknown as Raid, near = (t: number, far = 300): number => trip("animal", t, undefined, "heron", undefined, hunted(far)).q.worst;
+    expect(near(8)).toBeGreaterThan(0.2); expect(near(12)).toBeLessThan(KICKS); expect(near(20)).toBeGreaterThan(KICKS); expect(near(20, 500)).toBeLessThan(0.1);
   }, 30000);
   it("pushes the stick no harder than the storm does, for less than half a second, and not close to the ground or while one is helped down", () => {
     const f = createFlight(SPECS.heron, { x: 0, z: 0, y: 400, heading: 1, speed: 40 }), run = newRun(f, 1), go = (above: number, helped: number): { most: number; long: number; kicks: number } => {

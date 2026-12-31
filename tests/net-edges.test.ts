@@ -102,8 +102,9 @@ describe("the edges of walls in the net", () => {
   });
 
   it("are looked at here as the graphics card draws them", () => {
+    // (Last time: the dunes under the border of the canyon and of the coast have taken over the rule for walls. Where such a land is alone, and only that is done here once more, nothing has changed.)
     // tests/drawnnet.ts does once more what these pieces of the shaders do. Whoever changes one of them changes it there as well, and then writes the new number here.
     const sum = (name: keyof typeof TEXTS, from: string, to: string): number => { const all = TEXTS[name], a = all.indexOf(from), b = all.indexOf(to, a); expect(a, name).toBeGreaterThan(0); expect(b, name).toBeGreaterThan(a); let n = 7; for (const c of all.slice(a, b).replace(/\/\/.*$/gm, "").replace(/\s+/g, "")) n = (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0; return n; };
-    expect([sum("ground.ts", "for (int k = 0; k < last; k++)", "// Between points that lie"), sum("sand.ts", "int moved(int i", "#if defined(LAND) && defined(ALONE)")]).toEqual([459925024, 1676998116]);
+    expect([sum("ground.ts", "for (int k = 0; k < last; k++)", "// Between points that lie"), sum("sand.ts", "int moved(int i", "#if defined(LAND) && defined(ALONE)")]).toEqual([459925024, 1501745574]);
   });
 });

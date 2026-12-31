@@ -43,10 +43,10 @@ const USED = 2.5, HEARD = 0.6, GOES = 1.05, COSTS = 0.032;
 const FRAGILE = 2.2, TOUGH = 0.5;
 /** An animal: from here on it kicks. So much its fear grows in a second of falling, leaning and dust, with a raider near by, and by a blow; so much calm flying takes away. */
 export const KICKS = 0.6, WARNING = 0.8, /** From here on it no longer sleeps, and from here on it is afraid. */ WAKES = 0.1, UNEASY = 0.36;
-const FALLING = 0.16, LEANING = 0.2, DUST = 0.3, HUNTED = 0.09, BLOW = 0.9, CALMS = 0.055;
+const FALLING = 0.16, LEANING = 0.2, DUST = 0.3, HUNTED = 0.04, BLOW = 0.9, CALMS = 0.055;
 /** From so near one it smells them (m); how long a kick lasts (s), and how hard it pushes the stick; what it costs to be frightened (1/s). */
 export const LASTS = 0.42;
-const SMELLS = 700, PUSHES = 0.62, LIFTS = 0.34, SUFFERS = 0.011;
+const SMELLS = 380, PUSHES = 0.62, LIFTS = 0.34, SUFFERS = 0.011;
 
 /** Before a step: what the animal does to the stick, as a pilot feels the storm do it. */
 export function kick(q: Freight | null, hands: Controls): void {

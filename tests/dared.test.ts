@@ -48,7 +48,7 @@ describe("a way that has been chosen", () => {
   it("has the storm nearer and faster, more raiders, and night if its card says so", () => {
     for (const danger of [0, 1, 2] as const) {
       const g = setting(); g.course.begin(); g.land(); const won = 0 + (g.course.run.goal.x - g.course.run.storm.x) * Math.sin(g.course.run.storm.heading) - (g.course.run.goal.z - g.course.run.storm.z) * Math.cos(g.course.run.storm.heading), w = g.choose(danger), { run } = g.course;
-      expect(run.ahead, "danger " + danger).toBeCloseTo(gap(1, won) * DARES[danger].lead, -1); expect(run.rules.haste).toBeCloseTo(haste(1) * hasten(danger, "heron", w.task.type), 6); if (danger === 2) expect(g.course.raid!.raiders.length).toBe(1);
+      expect(run.ahead, "danger " + danger).toBeCloseTo(gap(1, won) * DARES[danger].lead, -1); expect(run.rules.haste).toBeCloseTo(haste(1) * hasten(danger, "heron", w.task.type), 6); if (danger === 2 && w.task.type !== "animal") expect(g.course.raid!.raiders.length).toBe(1);
       expect(g.dark).toBe(!!w.dark); expect(g.course.way).toBe(w);
     }
   }, 30000);
@@ -61,6 +61,14 @@ describe("a way that has been chosen", () => {
       expect(g.course.freight!.task).toBe(w.task); expect(g.course.load === null).toBe(w.task.type === "rope" || w.task.type === "animal"); /* (What hangs on a rope is not lashed on, and the calf has its basket.) */
       g.fly(3); const { state } = g.course.freight!.cargo; g.land(); expect(g.plate!.brought).toBeGreaterThan(0.6 * w.pays * state); expect(g.plate!.brought).toBeLessThanOrEqual(w.pays); expect(g.plate!.what).toBe(w.task.type === "clock" || w.task.type === "rope" ? w.task.what : w.task.type);
     }
+  }, 60000);
+  it("has no raiders where an animal has to be kept calm, however much one dares: whoever gets out of their way frightens it as well (a player could not do it)", () => {
+    let animals = 0, others = 0;
+    for (let k = 0; k < 40 && (animals < 3 || others < 3); k++) {
+      const g = setting(null, 0.01 + k * 0.024); g.course.begin(); g.land(); g.wait(0.1, 1); g.pick(0); const w = g.list[2]; if (!w) continue; g.pick(2); g.fly(0.5);
+      if (w.task.type === "animal") { animals++; expect(g.course.raid?.raiders.length ?? 0).toBe(0); } else { others++; expect(g.course.raid!.raiders.length).toBeGreaterThan(0); }
+    }
+    expect(animals).toBeGreaterThanOrEqual(3); expect(others).toBeGreaterThanOrEqual(3);
   }, 60000);
   it("brings a strong part at the end of a crazy one, which no haven offers, and the parts do what they say", () => {
     const g = setting(null, 0.55), got: StrongId[] = []; g.course.begin(); g.land(); expect(g.course.won).toBe(null);

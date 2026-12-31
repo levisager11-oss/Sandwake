@@ -120,7 +120,7 @@ export function createStrangers(o: {
     const { danger = it.danger, task, great } = leg.way as Told; if (great) return;
     const camp: Camp | null = task?.type === "rescue" && task.at ? { x: task.at.x, z: task.at.z, by: task.by ?? "sand" } : null; if (camp) wait(camp);
     while (!lookBeside(leg.from, leg.to, 0.5)) yield;
-    const c = yield* calling(leg.seed, leg.n, leg.from, leg.to, danger, camp); if (c && !call) { begins(c); }
+    const c = yield* calling(leg.seed, leg.n, leg.from, leg.to, danger, camp); /* (No trap for whoever has something on board that is afraid of raiders.) */ if (c && !call && !(c.kind === "trap" && task?.type === "animal")) { begins(c); }
   }
   /** (Salt and wood show no prints, and water none for long.) */
   const print = (p: Step, by: { yaw: number; pace: number }): void => { if (floorAt(p.x, p.z, o.soil(p.x, p.z)) === "sand") o.tracks.step(p, by); };
