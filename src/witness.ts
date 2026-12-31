@@ -67,13 +67,13 @@ export function createWitness(o: { course: Course; seen(): Flight; solids: reado
       // It begins once the hands are still, and is over for good as soon as they are not.
       if (all && hands && begun === all.q.of) { left = begun; look.leave(); }
       const q = all && all.q.of !== left && !danger() ? all : null; if (q && still > STILL) begun = q.q.of; const goes = !!q && begun === q.q.of; waits = q ? waits + dt : 0;
-      target = goes ? { x: q.q.who.x, y: q.q.who.y + 1.2, z: q.q.who.z } : null; on = !!q && !v.inside && (goes || waits < 1.2);
+      target = goes ? { x: q.q.who.x, y: q.q.who.y + 1.2, z: q.q.who.z } : null; on = !!q && (goes || waits < 1.2);
       look.update(q && !v.inside ? q.q : null, roomAt(q ? q.h : there?.h ?? null), { width: v.width, height: v.height, sun: o.sun(), calm: v.calm, plate: q ? !!q.h : !!there?.h }, v.eye, dt, goes); return v.inside ? v.fov : look.place(v.eye, v.turn, v.fov, o.seen());
     },
     glance(chase, inside) {
       chase.gentle = false; if (!inside || !target) return; const f = o.seen(), dx = target.x - f.x, dz = target.z - f.z, to = Math.atan2(dx, -dz) - f.heading, aside = Math.atan2(Math.sin(to), Math.cos(to)), most = chase.calm ? 0.5 : 2.05;
       // (Not farther than over one's shoulder; and there one leans out a little. src/cockpit.ts turns the head 1.9 times as far to the side as it is told here, and 1.6 times as far up.)
-      chase.gentle = true; chase.glanceX = Math.max(-most, Math.min(most, aside)) / 1.9; chase.glanceY = Math.max(-0.5, Math.min(0.2, Math.atan2(target.y - f.y - 1, Math.max(2, Math.hypot(dx, dz))))) / 1.6; chase.leans = Math.sign(aside) * 0.7 * Math.max(0, Math.min(1, (Math.abs(aside) - 0.9) / 0.9));
+      chase.gentle = true; chase.glanceX = Math.max(-most, Math.min(most, aside)) / 1.9; chase.glanceY = Math.max(-0.3, Math.min(0.2, Math.atan2(target.y - f.y - 1, Math.max(2, Math.hypot(dx, dz))))) / 1.6; chase.leans = Math.sign(aside) * 0.7 * Math.max(0, Math.min(1, (Math.abs(aside) - 0.9) / 0.9));
     },
   };
 }
