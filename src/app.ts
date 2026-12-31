@@ -102,6 +102,7 @@ import type { Raider, RaidEvent } from "./run/raiders";
 import { anyStart, later, nextStart, placeAt, STARTS } from "./world/day";
 import { drifted, nearest, type Near } from "./world/rocks";
 import { steer } from "./flight/aiming";
+import { createTells } from "./hover";
 import { createCloseness, OPEN } from "./walk/close";
 import { besideOnTop, rim, topUnder } from "./walk/tops";
 import { look, sightFor } from "./walk/eyes";
@@ -906,7 +907,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** Where something is heard: -1 on the left, 1 on the right. */
   const sideOf = (x: number, z: number): number => { const dx = x - f.x, dz = z - f.z; return (dx * Math.cos(f.heading) + dz * Math.sin(f.heading)) / Math.max(12, Math.hypot(dx, dz)); };
   let armed: CraftModel | null = null, hung = -1; // whose darts are shown under its wings, and how many
-  let warned = 0, advice = "", advised = 0; // how often one has been told what to do about a raider, and what is said now
+  const tells = createTells(); let warned = 0, advice = "", advised = 0; // how often one has been told what to do about a raider, and what is said now
   function heard(e: RaidEvent): void {
     sound.raid(e, Math.hypot(e.x - f.x, e.y - f.y, e.z - f.z), sideOf(e.x, e.z));
     if (e.type === "hits") { chase.jolt(1); darts.burst(e.x, e.y, e.z, 0.5); dust.burst(f.x, f.y, f.z, 9); }
@@ -1293,6 +1294,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       goal.applyMatrix4(stage.camera.projectionMatrix);
       legUi.frame(run.free ? null : run, goal.x * 0.5 + 0.5, 0.5 - goal.y * 0.5, front, mark ? mark.name : course.way?.to.name, mark ? Math.hypot(mark.x - (up ? afoot!.walker : seen).x, mark.z - (up ? afoot!.walker : seen).z) : undefined);
     }
+    { const tip = tells.frame(f, flying && taken && !still && !afoot && !eyes && !run.end, input.aiming, dt); if (tip && (advised <= 0 || advice === tip)) { advice = tip; advised = 0.2; } }
     ui.looks = !!company.watched; if (atBoard) { atBoard = false; root.classList.remove("playing"); stonesUi.show(null); }
     ui.frame(seen, input, dt || real, still ? facts() : "", flying && !run.end ? teaching.now && !(afoot && advised > 0) ? teaching.line(input.source) : advised > 0 ? advice : !settings.landed && run.left < 1100 ? T.hintLand : "" : "");
     ui.got(flying ? teaching.got : null);

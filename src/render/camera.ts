@@ -114,6 +114,9 @@ export function createChase(): Chase {
 
       c.look = c.pitch * (1 - 0.35 * back) - 0.085 - 0.15 * skims - 0.16 * stood - HANGS.look * back;
 
+      // One that stands still in the air always stands at the same place of the picture, below its middle and with its open tail well above the marks, wherever one points: so one sees the ground over which it hangs, and the ring beside it and not behind it.
+      if (stood > 0.001) { const by = 2 * sp * lift * c.distance * stood; c.x -= sh * by; c.z += ch * by; c.look -= 0.09 * stood; }
+
       // Never into the sand, neither here nor halfway to the aircraft.
       const here = world.ground(c.x, c.z) + CLEAR;
       const half = (world.ground((c.x + f.x) / 2, (c.z + f.z) / 2) + CLEAR) * 2 - f.y;

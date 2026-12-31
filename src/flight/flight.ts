@@ -285,7 +285,7 @@ function hover(f: Flight, h: Hangs, hands: Controls, helped: number, dt: number)
   // (Low over the ground it keeps a little air below its feet as long as it beats.)
   if (!beats && !f.leaps) f.settling = Math.max(f.settling, f.hang);
   let rise = beats ? h.climbs / f.burden * Math.max(0, y) - 2.4 * lazy + 1.6 * Math.max(0, 1.6 - f.above) - 1.4 * f.strayY
-    : f.leaps ? -Math.min(5, 0.2 * Math.max(0, f.above - 12)) : -Math.min(6.5, (h.sinks + h.sinksMore * f.above) * (f.seized ? 1.7 : folds ? 1.5 : 1) * (1 - 0.35 * Math.max(0, y) + (hands.pulls === undefined ? 0.4 * down : -2 * down))); // (whom the mouse leads to a place comes down more slowly meanwhile, to be there when its feet are)
+    : f.leaps ? -Math.min(5, 0.2 * Math.max(0, f.above - 12)) : -Math.min(6.5, (h.sinks + h.sinksMore * f.above) * (f.seized ? 1.7 : folds ? 1.5 : 1) * (1 - 0.35 * Math.max(0, y) + (hands.pulls === undefined ? 0.4 * down : -3 * down))); // (whom the mouse leads to a place comes down more slowly meanwhile, to be there when its feet are)
   // It is never quite still.
   const sway = 0.07 * Math.sin(f.t * 1.3), wx = s * ahead + c * (aside + sway) - 1.4 * f.strayX, wz = -c * ahead + s * (aside + sway) - 1.4 * f.strayZ; if (beats) rise += 0.08 * Math.sin(f.t * 1.9 + 1);
   // (To a landing place the helping hand leads it, and the wings only bear it: until its feet are nearly there.)

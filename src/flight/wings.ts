@@ -49,8 +49,8 @@ export function poseWings(f: Flight, hands: Controls, pose: Pose, dt: number): P
     const give = sign * (0.09 * lean + 0.03 * turn);
     if (H > 0) {
       const on = (k: "flap" | "sweep" | "twist" | "fold" | "hand" | "billow", usual: number, hung: number, rate: number): void => { s[k] = near(s[k], (usual + (hung * (1 - closed) - usual) * H), rate * quick * soon, dt); };
-      on("flap", (flap + give) * (1 - closed) - 0.06 * closed, 0.15 + (0.19 * swing + 0.06 * cross) * much + 0.6 * give, 40);
-      on("sweep", (-0.07 - 0.17 * S) * (1 - closed), -0.05 + 0.19 * swing * much, 18);
+      on("flap", (flap + give) * (1 - closed) - 0.06 * closed, 0.2 + (0.27 * swing + 0.08 * cross) * much + 0.6 * give, 40);
+      on("sweep", (-0.07 - 0.17 * S) * (1 - closed), -0.07 + 0.25 * swing * much, 18);
       on("twist", (0.03 * load + sign * 0.16 * lean + 0.3 * S) * (1 - closed), 0.13 + 0.22 * across * much + sign * 0.1 * lean, 24);
       on("fold", closed, 0.03 * Math.max(0, -across), 30);
       on("hand", 0.05 + 0.05 * load, 0.06 + 0.2 * across * much, 26);

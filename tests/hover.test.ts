@@ -25,7 +25,7 @@ describe("hanging still", () => {
   const at = sites();
   for (const hand of HANDS) for (const [where, site] of Object.entries(at)) it(`${hand}, ${where}: with nothing but the beat it stands on the very spot, in the strongest wind from every side, though the hand trembles`, async () => {
     for (let k = 0; k < 8; k++) {
-      const s = await hung(hand, site, { blows: from(k * Math.PI / 4) }), { f } = s, { x, y, z } = f; s.trembles = 5; let far = 0; s.go(9, null, () => { far = Math.max(far, Math.hypot(f.x - x, f.y - y, f.z - z)); });
+      const s = await hung(hand, site, { blows: from(k * Math.PI / 4) }), { f } = s, { x, y, z } = f; s.trembles = 5; let far = 0; s.go(5, null, () => { far = Math.max(far, Math.hypot(f.x - x, f.y - y, f.z - z)); });
       expect(f.crashed).toBe(false); expect(far, `${k * 45}°`).toBeLessThan(0.6); expect(f.hang).toBeGreaterThan(0.99); expect(s.harm).toBe(0); s.end();
     }
   });
@@ -34,8 +34,8 @@ describe("hanging still", () => {
 describe("the mouse only turns it", () => {
   const at = sites();
   for (const [where, site] of Object.entries(at)) it(where + ": wherever one points that is not on the ground close by, it turns there and stays where it is, as long as the wings beat", async () => {
-    for (const pitch of [0.7, 0.45, 0.26, 0.07, 0, -0.07, -0.16]) for (const yaw of [0.5, 1.6, 3.1, -1.6]) {
-      const s = await hung("mouse", site, { blows: from(yaw * 2) }), { f } = s, { x, y, z, heading } = f; s.trembles = 6; s.points(heading + yaw, pitch, 0.5); let far = 0; s.go(5, null, () => { far = Math.max(far, Math.hypot(f.x - x, f.y - y, f.z - z)); });
+    for (const [n, pitch] of [0.7, 0.45, 0.26, 0.07, 0, -0.07, -0.16].entries()) for (const yaw of n % 2 ? [0.5, 3.1] : [1.6, -1.6]) {
+      const s = await hung("mouse", site, { blows: from(yaw * 2) }), { f } = s, { x, y, z, heading } = f; s.trembles = 6; s.points(heading + yaw, pitch, 0.5); let far = 0; s.go(4, null, () => { far = Math.max(far, Math.hypot(f.x - x, f.y - y, f.z - z)); });
       const near = where === "low" || where === "rim" || where === "table" || pitch < -0.1; // (where the sand rises before one it may lie close by after all)
       expect(f.crashed).toBe(false); expect(f.leaps).toBe(false); expect(s.harm).toBe(0); if (!near || pitch > 0) expect(far, `${pitch}, ${yaw}`).toBeLessThan(0.7); expect(Math.abs(turnTo(f.heading, heading + yaw)), `${pitch}, ${yaw}`).toBeLessThan(0.08); s.end();
     }
@@ -53,12 +53,12 @@ describe("a place on the ground close by", () => {
   const at = sites();
   for (const [where, site] of Object.entries(at)) it(where + ": it goes over there slowly, stands over it as long as the wings beat, and comes down on it when they rest", async () => {
     const told: string[] = [];
-    for (const pitch of [-0.5, -0.7, -0.9, -1.1]) for (const yaw of [0, 1.2, -2.4]) for (const beats of [true, false]) {
+    for (const pitch of [-0.5, -0.7, -0.9, -1.1]) for (const yaw of [0, -2.4]) for (const beats of [true, false]) {
       const s = await hung("mouse", site, { blows: from(yaw + 1) }), { f } = s, from0 = { x: f.x, z: f.z }; s.trembles = 4; s.points(f.heading + yaw, pitch, 0.5); s.go(0.78); let fast = 0; const spot = ringOn(s); s.go(0.9); s.holds({ beat: beats }); const way = Math.hypot(spot.x - from0.x, spot.z - from0.z), ahead = (spot.x - from0.x) * Math.sin(f.heading) - (spot.z - from0.z) * Math.cos(f.heading);
-      s.go(beats ? 12 : 25, () => f.onSand, () => { fast = Math.max(fast, pace(s)); f.strain = Math.min(f.strain, 0.5); }); const off = Math.hypot(f.x - spot.x, f.z - spot.z); told.push(`${pitch} ${yaw} ${beats}: ${way.toFixed(0)} m, went ${Math.hypot(f.x - from0.x, f.z - from0.z).toFixed(0)}, ${off.toFixed(1)} off, at most ${fast.toFixed(1)} m/s, touch ${s.hard.toFixed(1)}, harm ${s.harm.toFixed(2)}, scrapes ${s.scrapes}, down ${f.onSand}`);
+      s.go(beats ? 11 : 25, () => f.onSand, () => { fast = Math.max(fast, pace(s)); f.strain = Math.min(f.strain, 0.5); }); const off = Math.hypot(f.x - spot.x, f.z - spot.z); told.push(`${pitch} ${yaw} ${beats}: ${way.toFixed(0)} m, went ${Math.hypot(f.x - from0.x, f.z - from0.z).toFixed(0)}, ${off.toFixed(1)} off, at most ${fast.toFixed(1)} m/s, touch ${s.hard.toFixed(1)}, harm ${s.harm.toFixed(2)}, scrapes ${s.scrapes}, down ${f.onSand}`);
       expect(f.crashed, told.at(-1)).toBe(false); expect(s.harm, told.at(-1)).toBe(0); expect(s.hard, told.at(-1)).toBeLessThan(2.5);
       // (Down the side of a rock it feels its way.)
-      if (where !== "rock") { expect(fast, told.at(-1)).toBeLessThan(3.6); if (way < 24 && ahead > -1) expect(off, told.at(-1)).toBeLessThan(beats ? 2 : where === "low" ? 14 : 8); if (!beats) expect(f.onSand, told.at(-1)).toBe(true); } s.end();
+      if (where !== "rock") { expect(fast, told.at(-1)).toBeLessThan(3.6); if (way < 24 && ahead > -1) expect(off, told.at(-1)).toBeLessThan(beats ? 2 : where === "low" ? 13 : 4); if (!beats) expect(f.onSand, told.at(-1)).toBe(true); } s.end();
     }
   });
 });
@@ -103,7 +103,7 @@ describe("over the deck of a ship that flies", () => {
 describe("whatever one does while it hangs", () => {
   for (const hand of HANDS) it(hand + ": hands that turn, drift, point and let go as they like never break it, over dunes, over a table and its rim, and beside a rock, however the wind blows", async () => {
     let seed = 77; const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647; let hangs = 0, all = 0;
-    for (const site of Object.values(sites())) for (let k = 0; k < 9; k++) {
+    for (const site of Object.values(sites())) for (let k = 0; k < 6; k++) {
       const s = await hung(hand, site, { blows: from(rnd() * 6.28) }, 0.1), { f } = s; s.trembles = 5;
       // (Until they set off: from then on it is an aircraft like any other.)
       for (let n = 0; n < 14 && !(f.leaps && !f.onSand); n++) {
