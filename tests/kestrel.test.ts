@@ -1,4 +1,4 @@
-// The sixth aircraft can stand still in the air. Nobody is told how: whoever holds the beat and gets slow finds out.
+// The sixth aircraft can stand still in the air. (Whether it stays there whatever hand holds it and however the wind blows: hover.test.ts.)
 import { describe, expect, it } from "vitest";
 import type { Aimed, Controls, World } from "../src/core/types";
 import { steer } from "../src/flight/aiming";
@@ -68,9 +68,12 @@ describe("the Kestrel stands still in the air", () => {
     const up = stands(); fly(up, 5, { beat: 1, y: 1 }); expect(up.above).toBeGreaterThan(12); expect(Math.hypot(up.x, up.z)).toBeLessThan(6); expect(up.hang).toBeGreaterThan(0.95);
     for (const y of [-0.3, 0, 0.3]) { const f = stands(); fly(f, 5, { beat: 1, y }, calm, (f) => { expect(f.hang).toBe(0); return false; }); expect(f.crashed).toBe(false); expect(f.speed).toBeGreaterThan(28); expect(-f.z).toBeGreaterThan(90); }
   });
-  it("gets away again: with the nose all the way down level into flight, and gliding when it is let go of high up", () => {
+  it("gets away again: with the nose all the way down level into flight, or gliding if the wings rest meanwhile; let go of high up it comes down like a feather", () => {
     const f = hung(12); let low = 99; const t = fly(f, 6, { beat: 1, y: -1 }, calm, (f) => { low = Math.min(low, f.above); return f.speed > 30; }); expect(t).toBeLessThan(4.6); expect(low).toBeGreaterThan(10); expect(f.hang).toBeLessThan(0.05);
-    for (const above of [47, 120]) { const g = hung(above); let low = 999; fly(g, 7, {}, calm, (f) => { low = Math.min(low, f.above); return false; }); expect(low).toBeGreaterThan(above - 32); expect(g.speed).toBeGreaterThan(19); expect(g.stalled).toBeLessThan(0.3); }
+    for (const above of [47, 120]) {
+      const g = hung(above); let low = 999; fly(g, 7, (_f, t) => ({ y: t < 1 ? -1 : 0 }), calm, (f) => { low = Math.min(low, f.above); return false; }); expect(low).toBeGreaterThan(above - 32); expect(g.speed).toBeGreaterThan(19); expect(g.stalled).toBeLessThan(0.3);
+      const h = hung(above), { x, z } = h; let hard = 0; fly(h, 40, {}, calm, (f) => { for (const e of f.events) if (e.type === "touch") hard = Math.max(hard, e.hard); return f.onSand; }); expect(h.onSand).toBe(true); expect(hard).toBeLessThan(1.9); expect(Math.hypot(h.x - x, h.z - z)).toBeLessThan(1);
+    }
   });
   it("is tired after about fourteen seconds, sinks faster then but stays whole, and has rested in six", () => {
     const f = hung(25), t = fly(f, 30, { beat: 1 }, calm, (f) => f.seized); expect(t).toBeGreaterThan(13); expect(t).toBeLessThan(15); expect(HANGS.lasts).toBe(14);
@@ -121,11 +124,11 @@ describe("those who take its stick get along with that", () => {
       const at = { x: f.x, z: f.z }; pointed(f, 4, () => ({ yaw: 2.4, pitch: 0.25, beat: 1 }), w); expect(Math.abs(turnTo(f.heading, 2.4))).toBeLessThan(0.05); expect(Math.hypot(f.x - at.x, f.z - at.z)).toBeLessThan(1.5); expect(Math.abs(f.headingRate)).toBeLessThan(0.03); expect(f.hang).toBeGreaterThan(0.95);
     }
   });
-  it("the mouse: it goes over to a place on the ground close by and is let down there, and flies off to what is far away", () => {
+  it("the mouse: it goes over to a place on the ground close by and is let down there, and flies off to what is far away once the wings rest for a moment", () => {
     // Somebody points at a place twenty-five metres ahead and keeps on pointing there.
     const spot = { x: 4, z: -32 }, to = (f: Flight): Aimed => { const dx = spot.x - f.x, dz = spot.z - f.z, far = Math.hypot(dx, dz); return { yaw: far < 1.5 ? f.heading : Math.atan2(dx, -dz), pitch: -Math.min(1.25, Math.atan2(f.above + KESTREL.stand, far)) }; };
     const f = hung(14); pointed(f, 9, (f) => ({ ...to(f), beat: 1 })); expect(f.above).toBeGreaterThan(12); expect(Math.hypot(f.x - spot.x, f.z - spot.z)).toBeLessThan(5.5); pointed(f, 12, (f) => ({ ...to(f), beat: 0 })); expect(f.onSand).toBe(true); expect(f.crashed).toBe(false); expect(Math.hypot(f.x - spot.x, f.z - spot.z)).toBeLessThan(6);
-    const g = hung(20); pointed(g, 6, () => ({ yaw: 1, pitch: 0, beat: 1 })); expect(g.speed).toBeGreaterThan(28); expect(Math.abs(turnTo(Math.atan2(g.vx, -g.vz), 1))).toBeLessThan(0.1); expect(g.above).toBeGreaterThan(17);
+    const g = hung(20), { x, z } = g; pointed(g, 6, () => ({ yaw: 1, pitch: 0, beat: 1 })); expect(Math.hypot(g.x - x, g.z - z), "it only turns while the wings beat").toBeLessThan(0.5); pointed(g, 6, (_f, t) => ({ yaw: 1, pitch: 0, beat: t < 0.8 ? 0 : 1 })); expect(g.speed).toBeGreaterThan(28); expect(Math.abs(turnTo(Math.atan2(g.vx, -g.vz), 1))).toBeLessThan(0.1); expect(g.above).toBeGreaterThan(15);
   });
   it("whoever flies by themselves does not stay hanging: the autopilot and the good pilot's hands set off", () => {
     const f = hung(20), c = hands(); for (let i = 0; i < 9 * 120; i++) { autopilot(f, calm, c, undefined, 0.5); step(f, c, calm, DT); f.events.length = 0; } expect(f.crashed).toBe(false); expect(f.speed).toBeGreaterThan(26); expect(f.hang).toBe(0);

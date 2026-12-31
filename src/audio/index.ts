@@ -194,7 +194,7 @@ function build(): Rig {
 
 export function createSound(): Sound {
   const homes: Partial<Record<"warm" | "cold" | "left", Loop | null>> = {};
-  let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0, rushes = 0, lastPhase = 0, gust = 0.5, drip = 0, away = 0, near = 1e9;
+  let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0, rushes = 0, lastPhase = 0, gust = 0.5, drip = 0, away = 0, near = 1e9, hung = false;
   const trader = createShipSound(), footsteps = createFootsteps(), haul = createHaulSound(), whale = createWhaleSound(), rooms = createInside(), wayOf = (r: Rig): Way => ({ ctx: r.ctx, out: r.out, hiss: r.hiss, hall: r.hall.joined ? r.hall.send : null }), heard = (): Rig | null => rig && s.on && !quiet && rig.ctx.state === "running" ? rig : null;
   const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
@@ -302,7 +302,11 @@ export function createSound(): Sound {
     happen(e) {
       const r = rig;
       if (!r || !s.on || quiet || r.ctx.state !== "running") return;
-      if (e.type === "beat") {
+      if (e.type === "beat" && e.still && e.still > 0.5) {
+        // Standing still in the air: no strokes any more but a soft flutter close by, down and up, dry and even like the pages of a book, over a purr of the frame. One hears that it hangs, and as soon as it does not.
+        const p = e.power / (1 - 0.8 * e.still), high = between(0.93, 1.07) * s.size ** -0.55;
+        puff(r, 0.42 * p, 560 * high, 1650 * high, 700 * high, 0.06, 1.0); puff(r, 0.25 * p, 950 * high, 2300 * high, 1300 * high, 0.045, 1.1, 0.075); puff(r, 0.55 * p, 95 * high, 170 * high, 80 * high, 0.11, 1.0);
+      } else if (e.type === "beat") {
         const p = e.power;
         // The arm loads up, the skin catches the air, and the whole frame takes the blow.
         lastWing = (lastWing + 1 + Math.floor(Math.random() * 3)) % 4;
@@ -372,6 +376,8 @@ export function createSound(): Sound {
       whale.step(wayOf(r), room ? null : around.whale ?? null, dt);
       // On foot one hears the desert itself: wind that comes and goes at the ear.
       gust += (0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.13 + 1) - gust) * Math.min(1, dt);
+      // It comes to a stop in the air: the wings catch it, and what rushed past falls silent. It sets off again: the air takes hold of it.
+      const hangs = !room && (f.hang > 0.75 || hung && f.hang > 0.3); if (hangs !== hung) { hung = hangs; if (s.on && !quiet && !f.onSand && !f.crashed) { if (hung) { puff(r, 0.75, 620, 260, 95, 0.55, 0.7); thump(r, 0.3, 92, 48, 0.3, 0.05); } else puff(r, 0.65, 130, 680, 240, 0.7, 0.6); } }
       const v = f.crashed ? 0 : around.foot ? 13 + 12 * gust + 3 * around.foot.pace : f.speed, k = v / 60, dive = f.fold * smooth(45, 105, v), pull = smooth(2.4, 6, Math.abs(f.load));
       const deep = room ? 0 : around.foot?.indoors ?? 0;
       // (Through the walls now and then a gust.)
