@@ -8,7 +8,7 @@ import { note, noteSaved, noteSea, noteShaken } from "./run/deeds";
 import { BEATS_AGAIN, dared, DARES, hasten, strongPart } from "./run/dares";
 import { lay, lurks, worthOf, type Trap } from "./run/flares";
 import { freightStep, kick, newFreight, type Freight } from "./run/freight";
-import { brings as broughtBy, choices, type Choice, crateWorth, relicWorth, type Danger, daring, firstWay, fitted, gap, haste, launch, leading, newJourney, plainWays, rarePart, rough, shake, type StrongId, surfing, take, toughness, suits, ways, wayTo, withLetters, type CargoKind, type GainId, type Journey, type Way } from "./run/journey";
+import { brings as broughtBy, choices, type Choice, crateWorth, relicWorth, type Danger, daring, firstWay, fitted, gap, haste, launch, leading, newJourney, plainWays, rarePart, rough, shake, type StrongId, surfing, take, toughness, suits, ways, wayTo, withLetters, type CargoKind, type GainId, type Journey, type Way, WIDER } from "./run/journey";
 import { hide, letGo, newRaid, raidersOn, raidStep, release, type Raid } from "./run/raiders";
 import { rescueSoon } from "./run/rescue";
 import { CALM, fast, left as lingers, make, moorStep, newMoor, SHELTER, tied, type Moor } from "./run/moor";
@@ -75,6 +75,8 @@ export interface Course {
   readonly from: Haven | null;
   /** A new journey from here: gives back the direction to its first haven, or the one it was given. */
   aim(x: number, z: number, heading: number): number;
+  /** The last journey has ended on a crazy way: whoever wants to go on does not want to wait for the next one. */
+  readonly hurries: boolean;
   /** While it flies by itself: where to, so that there is always a goal before the nose when the player begins. */
   idle(dt: number): number | undefined;
   /** The player has begun. `day`: the daily run, which is the same for everybody; it does not touch the player's own record. */
@@ -300,6 +302,7 @@ export function createCourse(o: {
       return Math.max(here, next, begun && settings.raiders ? 1 : 0);
     },
     release() { return !!raid && !run.end && release(raid, o.flight()); },
+    get hurries() { return bold && !daily && !given; },
     aim(x, z, heading) {
       left = way?.to ?? left; // the one it was flying to does not vanish
       way = first({ x, z, heading });
@@ -451,7 +454,7 @@ export function createCourse(o: {
       }
       const x = run.goal.x, z = run.goal.z;
       if (looking !== run) { looking = run; toLook = null; counting = null; }
-      if (!toLook) { if (lookAhead(x, z, 30000, ms)) toLook = havensNear(x, z, 19000); return; }
+      if (!toLook) { if (lookAhead(x, z, 30000, ms)) toLook = havensNear(x, z, WIDER); return; }
       // Then the rocks along each of the ways, a square at a time: the map must open at once.
       const until = performance.now() + ms;
       do {

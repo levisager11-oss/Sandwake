@@ -689,3 +689,10 @@ Somebody who knew nothing of 1.3 played all of it and wrote down thirty faults. 
 - **Too late:** alone it ends the journey ("The whale has kept you"), as a loss; the storm had stood still. With friends one is lost until the next haven, as after every loss. In free flight, and when roaming with friends, it spits one out.
 - **With friends** there is one belly with one clock. Whoever is swallowed later begins it anew for all, for the whale has to come up to swallow: so nobody comes in for the last ten seconds. Whoever has a friend on the second seat is not swallowed: that friend would have no aircraft in there.
 - **Its three large pictures are its own** (1 MB, `tools/stone/whale.py`): the halls' stone would have been the wrong thing, and nothing the game had looks like hide from inside.
+
+## 1.4: what a picky player found (from 2026-12-31)
+
+- **Back on a crazy way at once:** havens lie some ten kilometres apart, so from where one has come down it was minutes to the next one. After a crash on a crazy way the next aircraft begins three kilometres before the nearest haven, on the free side of its table, looking at it (`closeTo` in src/run/again.ts). It stays dark until all that stands there is there.
+- **The safe way** is no longer simply the most open one: a little (0.2) counts against it that it leads back to where the storm comes from. Over 480 legs it did so 110 times before and does 68 times now.
+- **Hard and crazy lead to two havens** wherever there are two: for the second one looks out to 23.5 km. They shared one on 185 of 480 legs, now on 54.
+- **In the belly the same key takes and climbs in:** whoever stands before something they could take takes it.

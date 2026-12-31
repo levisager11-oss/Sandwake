@@ -96,7 +96,7 @@ import { createPhoto } from "./ui/photo";
 import { createRaidUi, type Spot } from "./ui/raid";
 import { earned } from "./run/deeds";
 import { isStuck, letOut, stuckFor, under } from "./run/pier";
-import { backFrom, keepsOut, lidAt } from "./run/again";
+import { backFrom, closeTo, keepsOut, lidAt } from "./run/again";
 import type { CargoKind } from "./run/journey";
 import type { Raider, RaidEvent } from "./run/raiders";
 import { anyStart, later, nextStart, placeAt, STARTS } from "./world/day";
@@ -1013,9 +1013,14 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   /** After a crash: back over the way it came, high enough to look around. */
   function again(): void {
-    const { x, z, up } = backFrom(f.x, f.z, f.heading), flown = taken;
+    const { x, z, up } = backFrom(f.x, f.z, f.heading), flown = taken, soon = mode !== "together" && !course.run.free && course.hurries ? closeTo(f.x, f.z) : null;
     if (mode === "together" && company.aloft) { if (!company.fallen()) { f = begin(x, z, f.heading, up, f.t); last = { ...f }; chase.reset(f); taken = false; } return; }
     if (course.run.free) { f = begin(x, z, f.heading, up, f.t); last = { ...f }; chase.reset(f); haul.arms = null; if (afoot) climbIn(); stood = null; away = 0; teaching.fetch(f); return; }
+    // (Whoever dared most does not want to wait: before the nearest haven, however far that is. It stays dark until all that stands there is there.)
+    if (soon) {
+      taken = false; fell = -1; haul.arms = null; if (afoot) climbIn(); emptyHands(); stood = null; away = 0;
+      void travel(() => { course.reborn(); return begin(soon.x, soon.z, toward = soon.heading, soon.up, f.t); }, flown ? another() : stage.time); return;
+    }
     f = begin(x, z, toward = course.aim(x, z, f.heading), up, f.t);
     taken = false; // it flies by itself until the next beat, and in peace
     haul.arms = null; if (afoot) climbIn();
@@ -1163,7 +1168,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     chase.aim = input.aiming && !cockpit.inside ? input.aim : null;
     if (!photo.isOpen && !map.isOpen && !ui.menu.isOpen) input.update(Math.min(real, LONGEST));
     if (flying) since += dt;
-    if (course.run.end && !guest && fell < 0 && since > 1 && !still && course.wait(input.controls, dt, input.source === "keys" ? 0.08 : input.source === "pad" ? 0.55 : 0)) company.out();
+    if (course.run.end && !guest && fell < 0 && !underway && since > 1 && !still && course.wait(input.controls, dt, input.source === "keys" ? 0.08 : input.source === "pad" ? 0.55 : 0)) company.out();
     belly.frame(dt); if (!measuring) stay.near(behindIt(), stage.time); if (!stay.on) stay.blink(dt);
     shares(); if (mode === "together" && guest && company.calls) back(); if (stay.on && !stay.gazing && mode === "together") beyond(dt);
     if (stay.on && !stay.gazing) {
@@ -1186,7 +1191,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       const before = fell;
       fell += dt;
       if (before < 1.05 && fell >= 1.05) again();
-      ui.veil(smooth(0.62, 1.0, fell) * (1 - smooth(1.1, 1.75, fell)));
+      if (fell >= 0) ui.veil(smooth(0.62, 1.0, fell) * (1 - smooth(1.1, 1.75, fell)));
       if (fell > 1.75) fell = -1;
     }
     if (flying) stage.time = mode === "together" && company.on ? company.hour : later(stage.time, dt);

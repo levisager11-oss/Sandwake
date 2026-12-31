@@ -82,7 +82,7 @@ describe("the three ways", () => {
       w.forEach((q, i) => { rock[i] += q.rock + (q.to.land ? 0.4 : 0); }); if (w[2].dark) night++; expect(w[0].dark || w[1].dark).toBeFalsy();
       expect(w[1].pays / w[1].far).toBeGreaterThan(1.2 * w[0].pays / w[0].far); if (w[2].far > 6000) expect(w[2].pays).toBeGreaterThan(1500);
     }
-    expect(wrong).toBe(0); expect(twice).toBe(0); expect(rock[1]).toBeGreaterThan(1.3 * rock[0]); expect(rock[2]).toBeGreaterThan(1.1 * rock[1]); expect(night / n).toBeGreaterThan(0.35); expect(night / n).toBeLessThan(0.55);
+    expect(wrong).toBe(0); expect(twice).toBe(0); /* (The safe one is not always the most open: it also keeps away from where the storm comes from.) */ expect(rock[1]).toBeGreaterThan(1.18 * rock[0]); expect(rock[2]).toBeGreaterThan(1.05 * rock[1]); expect(night / n).toBeGreaterThan(0.35); expect(night / n).toBeLessThan(0.55);
     for (const t of ["clock", "glass", "animal", "rope"]) expect(seen.get(t), t).toBeGreaterThan(0.12 * n);
   }, 60000);
   it("lead to somebody who is stranded once there is somebody", () => {
