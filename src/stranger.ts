@@ -150,7 +150,7 @@ export function createStrangers(o: {
   const rides = (q: Stranded): boolean => q.mood === "rides";
   function arrives(q: Other | null): void {
     const { to: h } = course.way!, g = gateOf(h), at = q ? hull(q.f, q.kind, q.body, true) : mine(), { seed, n } = course.leg ?? { seed: 1, n: 1 };
-    home = { c: comesHome(at, { x: g.x, z: g.z, atX: g.at.x, atZ: g.at.z }, { ground: () => h.table.top }), h, by: q?.id ?? "", dye, kin: DYES[Math.floor(rand2(seed, n, 662) * DYES.length)] }; if (home.kin === dye) home.kin = DYES[(DYES.indexOf(dye as never) + 2) % DYES.length]; s = null; brought = true;
+    home = { c: comesHome(at, { x: g.x, z: g.z, atX: g.at.x, atZ: g.at.z }, { ground: () => h.table.top }), h, by: q?.id ?? "", dye, kin: DYES[Math.floor(rand2(seed, n, 662) * DYES.length)] }; if (home.kin === dye) home.kin = DYES[(DYES.indexOf(dye as never) + 2) % DYES.length]; s = null; brought = true; if (!q && grouped()) course.host(false); // (whoever flies out again has a seat for a friend)
   }
 
   const it: Strangers = {

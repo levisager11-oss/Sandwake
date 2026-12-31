@@ -46,6 +46,8 @@ describe("somebody who is stranded, seen by all who fly there", () => {
     run(25); expect(all.map((q) => q.course.guest)).toEqual([false, true, false]); expect(all.map((q) => [q.strangers.now.stranded!.mood, q.strangers.now.carrier])).toEqual([["rides", "p1"], ["rides", ""], ["rides", "p1"]]);
     flies(b, camp.x + 3000, camp.z); arrives(a); run(2); expect(a.settings.deeds.saved).toBe(0); arrives(b); arrives(c); run(3);
     for (const q of all) { expect(q.strangers.now.home, q.id).not.toBeNull(); expect(q.settings.deeds.saved, q.id).toBe(1); } run(70); for (const q of all) { expect(q.strangers.now.home).toBeNull(); expect(q.settings.deeds.saved).toBe(1); }
+    // (Their seat is free again: whoever flies out once more can fetch a friend.)
+    expect(b.course.guest).toBe(false); b.course.resume(); expect(b.course.run.end).toBe(null); expect(b.strangers.aboard).toBe(false);
   });
   it("sits behind one pilot and no other when two have landed at the same moment", () => {
     for (const late of [2, 9, 25]) {
