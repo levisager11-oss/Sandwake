@@ -35,6 +35,8 @@ export interface Chase extends Shake {
   round: number;
   /** Only from the seat: how far the pilot leans out over the edge to look down, -1 to the left to 1 to the right. */
   leans: number;
+  /** The head only turns to look at somebody, on the ground: slowly, that is made even for those who want it calm. */
+  gentle: boolean;
   /** No leaning and no shaking, for those who get sick from it. */
   calm: boolean;
   /** Something has struck the aircraft, 0 to 1. */
@@ -68,7 +70,7 @@ export function createChase(): Chase {
   };
 
   const c: Chase = {
-    x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, look: 0, fov: 62, distance: 1, quick: 1, calm: false, storm: 0, glass: 0, hangs: 0, tows: null, aim: null, glanceX: 0, glanceY: 0, lookX: 0, lookY: 0, round: 0, leans: 0,
+    x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, look: 0, fov: 62, distance: 1, quick: 1, calm: false, storm: 0, glass: 0, hangs: 0, tows: null, aim: null, glanceX: 0, glanceY: 0, lookX: 0, lookY: 0, round: 0, leans: 0, gentle: false,
     shakeX: 0, shakeY: 0, shakeR: 0,
 
     jolt(hard) { blow = Math.min(1.4, blow + hard); },
@@ -119,6 +121,9 @@ export function createChase(): Chase {
 
       c.look = c.pitch * (1 - 0.35 * back) - 0.085 - 0.15 * skims - 0.16 * stood - hung.look * back;
 
+      // One that stands still in the air always stands at the same place of the picture, below its middle and with its open tail well above the marks, wherever one points: so one sees the ground over which it hangs, and the ring beside it and not behind it.
+      const alone = stood * (1 - back); if (alone > 0.001) { const by = 2 * sp * lift * c.distance * alone; c.x -= sh * by; c.z += ch * by; c.look -= 0.12 * alone; } // (with something on a rope the picture belongs to that)
+
       // Never into the sand, neither here nor halfway to the aircraft.
       const here = world.ground(c.x, c.z) + CLEAR;
       const half = (world.ground((c.x + f.x) / 2, (c.z + f.z) / 2) + CLEAR) * 2 - f.y;
@@ -147,7 +152,7 @@ export function createChase(): Chase {
       const rough = c.calm || f.crashed ? 0 : 0.5 * smooth(70, 125, speed) + 0.5 * smooth(9, 1, f.above) * smooth(25, 70, speed) + 0.4 * f.stalled + 0.35 * smooth(3.6, 6, Math.abs(f.load)) + (f.onSand ? 0.6 * smooth(3, 25, speed) : 0) + 1.3 * c.storm;
       shake += (rough - shake) * ease(7);
       // It turns there quickly and comes back slowly.
-      for (const [k, to] of [["lookX", (c.calm ? 0 : c.glanceX) + swung], ["lookY", c.calm ? 0 : c.glanceY]] as const) c[k] += (to - c[k]) * ease(Math.abs(to) > Math.abs(c[k]) ? 3.2 : 1.5);
+      for (const [k, to] of [["lookX", (c.calm && !c.gentle ? 0 : c.glanceX) + swung], ["lookY", c.calm && !c.gentle ? 0 : c.glanceY]] as const) c[k] += (to - c[k]) * ease(c.gentle ? 1.4 : Math.abs(to) > Math.abs(c[k]) ? 3.2 : 1.5);
       blow *= Math.exp(-3.1 * dt);
       const a = 0.0085 * shake + (c.calm ? 0.004 : 0.042) * blow;
       c.shakeX = a * noise(t * 13, 0, 5); c.shakeY = a * noise(t * 13, 7, 6); c.shakeR = a * 1.3 * noise(t * 9, 3, 7);

@@ -71,6 +71,8 @@ export interface Sound {
   raid(e: RaidEvent, far: number, side: number): void;
   /** A friend gives a signal (0 follow me, 1 danger, 2 I need help, 3 thanks), `far` away (m), or one does it oneself (0 m). */
   signal(which: number, far: number, side: number): void;
+  /** Somebody shoots up a flare, `far` away (m): a thud, its rush upwards, and the hiss with which it hangs there. */
+  flare(far: number, side: number): void;
   /** The whale: what it has just done, `far` away (m). */
   whale(what: WhaleCry, far: number, side: number): void;
   /** Something is picked up (what), or set down (null). */
@@ -192,7 +194,7 @@ function build(): Rig {
 
 export function createSound(): Sound {
   const homes: Partial<Record<"warm" | "cold" | "left", Loop | null>> = {};
-  let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0, rushes = 0, lastPhase = 0, gust = 0.5, drip = 0, away = 0, near = 1e9;
+  let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0, rushes = 0, lastPhase = 0, gust = 0.5, drip = 0, away = 0, near = 1e9, hung = false;
   const trader = createShipSound(), footsteps = createFootsteps(), haul = createHaulSound(), whale = createWhaleSound(), rooms = createInside(), wayOf = (r: Rig): Way => ({ ctx: r.ctx, out: r.out, hiss: r.hiss, hall: r.hall.joined ? r.hall.send : null }), heard = (): Rig | null => rig && s.on && !quiet && rig.ctx.state === "running" ? rig : null;
   const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
@@ -273,6 +275,10 @@ export function createSound(): Sound {
       if (!r || !s.on || !notes || r.ctx.state !== "running") return;
       const near = 1 / (1 + (far / 420) ** 1.2), late = Math.min(2.5, far / 340); call(r, 0.045 + 0.085 * near, clamp(side, -1, 1), near, late, notes);
     },
+    flare(far, side) {
+      const r = heard(); if (!r) return; const near = 1 / (1 + (far / 520) ** 1.2), late = Math.min(2.5, far / 340);
+      thump(r, 0.6 * near, 130, 46, 0.3, late); puff(r, 1.0 * near, 800, 3600, 1500, 1.7, 0.9, late + 0.04, side); for (let i = 0; i < 7; i++) puff(r, 0.22 * near * (1 - i * 0.11), 3000, 4300, 2700, 1.2, 1.3, late + 1.4 + i * 0.85, side);
+    },
     raid(e, far, side) {
       const r = rig;
       if (!r || !s.on || quiet || r.ctx.state !== "running") return;
@@ -296,7 +302,11 @@ export function createSound(): Sound {
     happen(e) {
       const r = rig;
       if (!r || !s.on || quiet || r.ctx.state !== "running") return;
-      if (e.type === "beat") {
+      if (e.type === "beat" && e.still && e.still > 0.5) {
+        // Standing still in the air: no strokes any more but a soft flutter close by, down and up, dry and even like the pages of a book, over a purr of the frame. One hears that it hangs, and as soon as it does not.
+        const p = e.power / (1 - 0.8 * e.still), high = between(0.93, 1.07) * s.size ** -0.55;
+        puff(r, 0.42 * p, 560 * high, 1650 * high, 700 * high, 0.06, 1.0); puff(r, 0.25 * p, 950 * high, 2300 * high, 1300 * high, 0.045, 1.1, 0.075); puff(r, 0.55 * p, 95 * high, 170 * high, 80 * high, 0.11, 1.0);
+      } else if (e.type === "beat") {
         const p = e.power;
         // The arm loads up, the skin catches the air, and the whole frame takes the blow.
         lastWing = (lastWing + 1 + Math.floor(Math.random() * 3)) % 4;
@@ -366,6 +376,8 @@ export function createSound(): Sound {
       whale.step(wayOf(r), room ? null : around.whale ?? null, dt);
       // On foot one hears the desert itself: wind that comes and goes at the ear.
       gust += (0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.13 + 1) - gust) * Math.min(1, dt);
+      // It comes to a stop in the air: the wings catch it, and what rushed past falls silent. It sets off again: the air takes hold of it.
+      const hangs = !room && (f.hang > 0.75 || hung && f.hang > 0.3); if (hangs !== hung) { hung = hangs; if (s.on && !quiet && !f.onSand && !f.crashed) { if (hung) { puff(r, 0.75, 620, 260, 95, 0.55, 0.7); thump(r, 0.3, 92, 48, 0.3, 0.05); } else puff(r, 0.65, 130, 680, 240, 0.7, 0.6); } }
       const v = f.crashed ? 0 : around.foot ? 13 + 12 * gust + 3 * around.foot.pace : f.speed, k = v / 60, dive = f.fold * smooth(45, 105, v), pull = smooth(2.4, 6, Math.abs(f.load));
       const deep = room ? 0 : around.foot?.indoors ?? 0;
       // (Through the walls now and then a gust.)

@@ -53,6 +53,8 @@ export function flies(t: number): number { const u = Math.min(1, t / 6.5); retur
 const SHUTS = 240, LOW = 40, FOOT = 130;
 /** From so far away they come (m), and so long they know where their prey is, whatever it does (s): they have watched it come down. */
 const COMES = 1250, KNOWS = 17;
+/** For so long one looks to where they come from as it shuts, and after so long the second horn answers the first (s). Both are heard as if they were no farther off than this (m): one is meant to start. */
+export const STARTLES = 2.3; const ANSWERS = 0.75, HEARD = 210;
 export interface Trap { x: number; z: number; /** For how long it has been shut (s); -1: it lies open. */ shut: number }
 
 const lurking = new WeakSet<Raider>();
@@ -73,7 +75,7 @@ export function trapStep(trap: Trap, raid: Raid, f: Flight, foot: At | null, sun
     trap.shut = 0; raid.raiders.forEach((r, i) => { if (lurking.has(r) && !r.told) rises(raid, r as Hunter, i, trap, prey, foot !== null && prey === f, sun); lurking.delete(r); });
     return true;
   }
-  trap.shut += dt;
+  if (trap.shut < ANSWERS && trap.shut + dt >= ANSWERS && raid.raiders[1] && !raid.raiders[1].done) horn(raid, "horn", raid.raiders[1].f, f); trap.shut += dt;
   // They have seen it come down, and know where it is, until they are over it; but nobody knows where somebody has gone who has climbed out.
   if (trap.shut < KNOWS && raid.stirs === null) for (const r of raid.raiders) { const h = r as Hunter; if (h.done || h.told || h.loose || h.mood !== "comes" || Math.hypot(f.x - trap.x, f.z - trap.z) > 2 * SHUTS) continue; h.sure = 1; h.ago = 0; h.x = f.x; h.y = f.y; h.z = f.z; h.vx = f.vx; h.vy = f.vy; h.vz = f.vz; }
   return false;
@@ -88,5 +90,7 @@ function rises(raid: Raid, h: Hunter, i: number, at: At, f: Flight, foot: boolea
   Object.assign(h, { done: false, woken: true, hunted: true, counted: false, horn: true, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, ago: 0, sure: 1, since: 0, all: 0, enough: false, losses: 0, walled: 0, clear: 0, look: 0.05 * i, floor: y - 100, reload: 3 + 2.5 * i, pass: "stoop", gone: 0, least: 1e9, soon: -9, fresh: true } satisfies Partial<Hunter>);
   // (Whoever is on foot already has been seen going there: they look for them round the wreck.)
   if (foot) { h.sure = 0.3; become(h, "searches"); h.been = -24; } else become(h, "comes");
-  if (!i) tell(raid, "seen", e, 1);
+  if (!i) horn(raid, "seen", e, f);
 }
+/** A horn, from where they are, but near enough to go through one. */
+function horn(raid: Raid, type: "seen" | "horn", e: { x: number; y: number; z: number }, f: Flight): void { const k = Math.min(1, HEARD / Math.hypot(e.x - f.x, e.y - f.y, e.z - f.z)); tell(raid, type, { x: f.x + (e.x - f.x) * k, y: f.y + (e.y - f.y) * k, z: f.z + (e.z - f.z) * k }, 1); }

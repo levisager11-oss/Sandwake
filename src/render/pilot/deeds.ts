@@ -7,8 +7,8 @@ import { ARMS, BEND, bendBack, BREAST, FACE, FOOT_TURN, GRIP, HIPS, HIPS_TURN, K
 import { near, settle, type Gait } from "./gait";
 
 const PI = Math.PI;
-/** "turn": stands at a wheel or a winch and turns it. "hold": holds something the size of a tile before the breast and looks at it. "sit" may have something for the right hand to go to (`at`; `done`: how far it has got there, 0 to 1). */
-export type Deed = "none" | "mend" | "flare" | "wave" | "board" | "sit" | "lie" | "rise" | "turn" | "hold";
+/** "turn": stands at a wheel or a winch and turns it. "hold": holds something the size of a tile before the breast and looks at it. "embrace": puts the arms round whoever stands at `at`. "sit" may have something for the right hand to go to (`at`; `done`: how far it has got there, 0 to 1). */
+export type Deed = "none" | "mend" | "flare" | "wave" | "board" | "sit" | "lie" | "rise" | "turn" | "hold" | "embrace";
 /** Those in which the feet do not walk. */
 export const WHOLE: ReadonlySet<Deed> = new Set(["board", "sit", "lie", "rise"]);
 
@@ -98,6 +98,12 @@ export function act(deed: Deed, done: number, g: Gait, w: Task, v: Pose, b: Bone
     // Hand over hand, with the weight of the whole body behind it: while the one draws down the other one goes up.
     const w_ = 2.1, a = 0.62 * Math.sin(t * w_), pull = Math.cos(t * w_), r = 0.25, y = 1.14, z = -0.43; v[HIPS] += 0.022 * a; v[HIPS + 1] -= 0.035; v[HIPS + 2] += 0.03; v[HIPS_TURN + 1] -= 0.06; v[BREAST + 1] -= 0.17 + 0.03 * pull; v[BREAST + 2] += 0.10 * a; v[BREAST] += 0.05 * a; settle(v); v[FACE + 1] = -0.30 + 0.05 * pull;
     arm(v, 0, Math.cos(a) * r, y - Math.sin(a) * r, z, 0.9, -0.55, 0.45, 0.35, 0.28, 0.92); arm(v, 1, -Math.cos(a) * r, y + Math.sin(a) * r, z, -0.9, -0.55, 0.45, 0.35, 0.28, 0.92); return;
+  }
+  if (deed === "embrace") {
+    // The right arm over the other's shoulder, the left one round their back; cheek beside cheek, a little to and fro, and now and then a pat on the back. (`done`: how far on with it, 0 to 1: the arms open first.)
+    const k = ease(0, 1, done), d = w.given ? clamp(Math.hypot(w.x, w.z), 0.30, 0.9) : 0.45, sway = 0.018 * Math.sin(t * 1.35 + g.dice), pat = 0.030 * bell(((t * 1.6 + g.dice) % 3 - 0.35) / 0.22);
+    v[HIPS] += 0.03 * k + sway * 0.5; v[HIPS + 2] -= 0.02 * k; v[BREAST + 1] -= 0.15 * k; v[BREAST + 2] += 0.09 * k + sway; settle(v); v[FACE] = -0.34 * k; v[FACE + 1] = -0.20 * k; v[FACE + 2] = 0.20 * k + sway;
+    const open = 1 - k; arm(v, 0, 0.115 + 0.30 * open, 1.440 - 0.05 * open - pat * 0.3, -d - 0.085 + 0.12 * open + pat, 0.95, 0.10, 0.10, 0.55, 0.45, 0.10); arm(v, 1, -0.095 - 0.32 * open, 1.190, -d - 0.105 + 0.14 * open, -1, -0.35, 0.10, 0.85, 0.30, 0.10); v[ARMS + SHRUG] = 0.10 * k; return;
   }
   if (deed === "hold") {
     const breath = 0.005 * Math.sin(t * 1.6), tilt = 0.02 * Math.sin(t * 0.7); v[BREAST + 1] -= 0.05; v[FACE] = 0.06 * Math.sin(t * 0.5); v[FACE + 1] = -0.42; arm(v, 0, 0.168, HELD.y - 0.03 + breath + tilt, HELD.z + 0.06, 0.9, -0.8, 0.35, 0.62, 0.32, 0.55); arm(v, 1, -0.168, HELD.y - 0.03 + breath - tilt, HELD.z + 0.06, -0.9, -0.8, 0.35, 0.62, 0.32, 0.55); return;

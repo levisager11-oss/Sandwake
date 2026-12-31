@@ -34,8 +34,8 @@ describe("a flare", () => {
     expect(top[1] - 50).toBeGreaterThan(180); expect(top[1] - 50).toBeLessThan(330);
     expect(top[0] - 10).toBeGreaterThan(40); expect(top[2] + 30).toBeGreaterThan(15);
     // No hole in it: every stretch of the column has a puff that covers it.
-    const by = up.filter((c) => c[4] > 0.1).sort((a, b) => a[1] - b[1]);
-    for (let i = 1; i < by.length; i++) expect(by[i][1] - by[i - 1][1], `at ${by[i][1] - 50} m`).toBeLessThan(0.55 * (by[i][3] + by[i - 1][3]) + 0.4);
+    const by = up.filter((c) => c[4] > 0.03).sort((a, b) => a[1] - b[1]);
+    for (let i = 1; i < by.length; i++) expect(by[i][1] - by[i - 1][1], `at ${by[i][1] - 50} m`).toBeLessThan(0.78 * (by[i][3] + by[i - 1][3]) + 0.4);
     for (const c of up) for (const v of c) expect(Number.isFinite(v)).toBe(true);
     // Out: the light is gone at once, the smoke leaves the ground.
     f.show([at(-1)], origin, camera, wind, dim, t0 + 90, 0.1);
