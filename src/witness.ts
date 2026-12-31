@@ -17,7 +17,7 @@ import "./ui/filmed.css";
 
 export interface View { eye: Vector3; turn: Quaternion; fov: number; width: number; height: number; /** The picture is taken from within the cabin. */ inside: boolean; calm: boolean; /** Nothing else has the picture: one sits in it, flies, and looks at no map. */ free: boolean; dt: number }
 /** Who runs to one's own aircraft or sits in it, or who has been brought home with it; the aircraft; how high its second seat is, in the world; and where the feet of whoever climbs there are. */
-export interface Shows { s: Stranded | null; home: { c: Homecoming; h: Haven } | null; hull(): Hull; seat(): number; figure: Spot | null }
+export interface Shows { s: Stranded | null; home: { c: Homecoming; h: Haven } | null; hull(): Hull; seat(): number; figure: Spot | null; /** Something else of that kind (animal.ts), if there is nothing of theirs. */ more?: { q: Scene; h: Haven } | null }
 export interface Witness {
   /** The camera has its place behind the aircraft: from there to where it looks on, if it does. Gives back the angle of view. */
   films(v: View, what: Shows): number;
@@ -52,9 +52,9 @@ export function createWitness(o: { course: Course; seen(): Flight; solids: reado
     there = { h, room: { ground, stone(x, y, z) { const d = nearestStone(x, y, z, near).d, low = ground(x, z); if (d > 0 && y < low + 3) for (const s of solids) { at.x = x; at.y = low; at.z = z; s(at as never, low); if (Math.hypot(at.x - x, at.z - z) > 0.02) return 0; } return d; } } }; return there.room;
   }
   /** What there is to be seen, if anything; and at which haven. */
-  function scene({ s, home, figure, hull, seat }: Shows): { q: Scene; h: Haven | null } | null {
+  function scene({ s, home, figure, hull, seat, more }: Shows): { q: Scene; h: Haven | null } | null {
     // (Once they sit it turns on its feet to where the air is free: one sees that as well, and only then is it known where behind it is.)
-    const sits = !!s && s.mood === "rides" && begun === s && s.been < TURNS && (s.been < 0.25 || turning), comes = s && (s.mood === "runs" || s.mood === "boards" || sits) ? s : null, one = home?.c.one; if (!comes && (!one || one.mood === "gone" || one.mood === "home" && one.been > 0.5)) return null;
+    const sits = !!s && s.mood === "rides" && begun === s && s.been < TURNS && (s.been < 0.25 || turning), comes = s && (s.mood === "runs" || s.mood === "boards" || sits) ? s : null, one = home?.c.one; if (!comes && (!one || one.mood === "gone" || one.mood === "home" && one.been > 0.5)) return more ?? null;
     const f = o.seen(), base = f.y - f.spec.stand, b = hull(), high = seat(), craft = { x: f.x, y: base, z: f.z, heading: f.heading, long: b.long, wide: b.wide, back: b.back, high: high - base + 0.4 }, chair = { x: b.hip.x, y: high, z: b.hip.z };
     if (comes) {
       const { w, side, mood } = comes, foot = sits && came?.of === comes ? came.foot : footOf(b, side); if (mood === "runs" && Math.hypot(w.x - foot.x, w.z - foot.z) > WORTH) return null; if (came?.of !== comes) came = { of: comes, from: { x: w.x, y: w.y, z: w.z }, foot }; came.foot = foot;

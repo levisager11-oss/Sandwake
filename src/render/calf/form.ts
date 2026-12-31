@@ -2,12 +2,12 @@
 // and most of that is legs. And the basket in which it travels.
 
 /** Its joints. Those that follow one another bend into each other: rump, breast, neck, head; and in each leg the upper part, the shank and the hoof. */
-export const BASKET = 0, RUMP = 1, BREAST = 2, NECK = 3, HEAD = 4, EAR = 5 /* the left one; the right one comes next */, TAIL = 7, LEG = 8, STRAP = 20, JOINTS = 22;
+export const BASKET = 0, RUMP = 1, BREAST = 2, NECK = 3, HEAD = 4, EAR = 5 /* the left one; the right one comes next */, TAIL = 7, LEG = 8, STRAP = 20, LID = 22 /* (both: only there while its eyes are shut) */, JOINTS = 23;
 /** Each leg has three joints: the left foreleg, the right one, the left hind leg, the right one. */
 export const EACH = 3, LEGS = 4;
 type P3 = readonly [number, number, number];
 /** Where each of them turns. */
-export const AT: Readonly<Record<"rump" | "breast" | "neck" | "head" | "ear" | "tail", P3>> = { rump: [0, 0.49, -0.17], breast: [0, 0.50, 0.08], neck: [0, 0.545, 0.195], head: [0, 0.785, 0.300], ear: [0.034, 0.822, 0.296], tail: [0, 0.545, -0.285] };
+export const AT: Readonly<Record<"rump" | "breast" | "neck" | "head" | "ear" | "tail", P3>> = { rump: [0, 0.49, -0.17], breast: [0, 0.50, 0.08], neck: [0, 0.545, 0.195], head: [0, 0.752, 0.284], ear: [0.037, 0.793, 0.278], tail: [0, 0.545, -0.285] };
 /** The left legs: where they are hung in, the knee (behind: the hock), the fetlock, and the tip of the hoof. The right ones are their mirror images. */
 export const FORE: readonly [P3, P3, P3, P3] = [[0.062, 0.440, 0.140], [0.056, 0.235, 0.148], [0.052, 0.066, 0.140], [0.052, 0, 0.168]], HIND: readonly [P3, P3, P3, P3] = [[0.064, 0.470, -0.200], [0.058, 0.265, -0.312], [0.052, 0.066, -0.250], [0.052, 0, -0.222]];
 export const spot = (leg: number, k: 0 | 1 | 2 | 3): P3 => { const p = (leg < 2 ? FORE : HIND)[k]; return leg % 2 ? [-p[0], p[1], p[2]] : p; };

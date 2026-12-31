@@ -47,7 +47,7 @@ export const SHRIKE_KIT: Kit = {
     { kind: "cable", joint: BODY, path: along(FORM, [1.2, -1.15], [2.1, -1.0], 0.05, LINKS), out: [-0.85, 0.5, 0], long: 1.15, thick: 0.017 },
   ],
   hitches: hitches(FORM, [[-2.6, Math.PI], [2.2, Math.PI], [-0.62, 2.25]], 0.03),
-  pillion: PILLION, pet: { z: 0.75, behind: 2.0, k: 1.02, top: (z) => section(z).top },
+  pillion: PILLION, saddle: { z: 0.75, behind: 2.0, k: 1.02, top: (z) => section(z).top },
   lid: LID, deep: 0.5,
   seen: 0.05, away: 9.1, spare: [0.0095, 0.024, 0.2],
   reach: { x: 6.9, low: -1.5, high: 1.3, front: -3.5, rear: 5.5 },
