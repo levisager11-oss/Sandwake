@@ -60,6 +60,11 @@ describe("somebody who is stranded, seen by all who fly there", () => {
     const { all: [a], run } = games(["heron"]), g = landingBy(camp)!; run(0.1); a.strangers.call({ kind: "load", ...camp }); flies(a, camp.x + 900, camp.z); run(1); expect(a.course.run.waits ?? null).toBeNull();
     flies(a, camp.x + 250, camp.z); run(0.1); expect(a.course.run.waits).toMatchObject({ x: g.x, z: g.z }); stands(a, g.x + 8, g.z); run(1); expect(a.course.run.waits).toBeNull(); flies(a, camp.x + 250, camp.z); run(0.5); expect(a.course.run.waits).toBeNull();
   });
+  it("a flare goes up over a lost load, or over a trap, also when whoever one has set out for has lit theirs before", () => {
+    const { all: [a], run } = games(["heron"]), calls: number[] = [], drops: number[] = []; const by = { x: camp.x + 60, z: camp.z + 40, by: "wreck" as const };
+    a.told = []; a.strangers = createStrangers({ stage, sand: {}, course: a.course, tracks: { step() {} } as never, flight: () => a.f, seen: () => a.f, body: () => ({ group: new Group() }) as never, kind: () => "heron", on: () => true, foot: () => null, sun: () => new Vector3(0.6, 0.5, 0.6), hour: () => 10, soil: height, solids: [], wind: () => ({ x: 3, z: 1 }), drops: (q) => { drops.push(q.x); }, camp: () => ({ group: new Group() }), calls: (x) => { calls.push(x); } });
+    run(0.1); a.strangers.wait(camp); flies(a, camp.x + 900, camp.z); run(1); expect(calls.length).toBe(1); a.strangers.call({ kind: "load", ...by }); run(1); expect(calls.length).toBe(2); expect(calls[1]).toBe(by.x); expect(drops).toEqual([by.x]);
+  });
   it("nobody climbs up to somebody whose aircraft is lost, though it lies right beside them", () => {
     const { all, run } = games(["heron", "swift"]), [a, b] = all, g = landingBy(camp)!; run(0.1); for (const q of all) q.strangers.wait(camp); flies(a, camp.x + 500, camp.z); flies(b, camp.x + 1000, camp.z); run(2);
     stands(a, g.x, g.z); a.course.stay(); a.out = true; run(25); expect(all.map((q) => [q.course.guest, q.strangers.now.stranded!.mood])).toEqual([[false, "stands"], [false, "stands"]]);

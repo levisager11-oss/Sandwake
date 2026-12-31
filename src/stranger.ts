@@ -79,12 +79,12 @@ export function createStrangers(o: {
   const { stage, course } = o, signs = createSigns(stage), berth: Berth = { hip: new Vector3(), eye: new Vector3(), boots: [new Vector3(), new Vector3()], grips: [new Vector3(), new Vector3()], lean: 0 };
   let of: object | null = null, looking: Generator<undefined, void> | null = null, way: Line | null = null, s: Stranded | null = null, call: Call | null = null, trap: Trap | null = null, carrier = "", doubt = 0, trodden = false, brought = false, stood: Call | null = null;
   /** What has gone up: from where, for how long it has been in the air (s); and a light that burns on the sand beside a lost load. */
-  let shot: { x: number; y: number; z: number; t: number } | null = null, lies: { x: number; y: number; z: number; t: number } | null = null;
+  /* (Two can hang there at once: that of whoever one has set out for, and one that calls from somewhere else.) */ const shots: [Shot | null, Shot | null] = [null, null]; let lies: { x: number; y: number; z: number; t: number } | null = null;
   /** The fire, and for how long nobody has sat there (s). */
   let fire: { x: number; y: number; z: number; left: number } | null = null;
   let home: { c: Homecoming; h: Haven; by: string; dye: number; kin: number } | null = null;
   let figures: Pilots | null = null, flares: Flares | null = null, fetched = false, hearth: Object3D | null = null, dye = 0;
-  const witness = createWitness({ course, seen: o.seen, solids: o.solids, sun: o.sun, input: o.input }), climbs = { x: 0, y: 0, z: 0, at: -9 }, seats = new Map<Model, number>(), burning: (Burning | null)[] = [null, null], world = { ground: o.soil };
+  const witness = createWitness({ course, seen: o.seen, solids: o.solids, sun: o.sun, input: o.input }), climbs = { x: 0, y: 0, z: 0, at: -9 }, seats = new Map<Model, number>(), burning: (Burning | null)[] = [null, null, null], world = { ground: o.soil };
   const others = (): readonly Other[] => o.others?.() ?? [], grouped = (): boolean => (o.seat?.() ?? 9) < 9;
 
   /** (Their shaders are built while one stands in the first haven and reads: before that nobody waits anywhere. Whoever flies on at once has them a little later.) */
@@ -127,7 +127,7 @@ export function createStrangers(o: {
     trodden = true; const dice = (k: number, n: number): number => rand2(Math.round(c.x * 10) + k, Math.round(c.z * 10), 664 + n);
     for (let k = 0; k < 90; k++) { const a = 6.283 * dice(k, 0), r = k < 56 ? 1.1 + 2.6 * dice(k, 1) : 3 + 11 * dice(k, 1) ** 1.5, yaw = a + (k % 2 ? 1.5 : -1.4) + dice(k, 2); print({ x: c.x + Math.sin(a) * r, z: c.z - Math.cos(a) * r, yaw, left: k % 2 === 0, deep: 0.15 + 0.4 * dice(k, 3) }, { yaw, pace: 1.6 }); }
   }
-  const lightUp = (x: number, y: number, z: number): void => { shot = { x, y, z, t: 0 }; o.calls(x, z); };
+  const lightUp = (k: 0 | 1, x: number, y: number, z: number): void => { shots[k] = { x, y, z, t: 0 }; o.calls(x, z); };
 
   /** They go to whoever stands there, sit behind them, and are brought home: all of that is the same in every game, but for who has them, which that game itself says. */
   function waits(dt: number): void {
@@ -146,7 +146,7 @@ export function createStrangers(o: {
     // (Whoever calls from far aside is seen from farther off than somebody one has set out to fetch.)
     if (call?.kind === "stranded" && s.mood === "sits" && near && way && goesUp(s.w, way, near.h)) { s.lit = 0; become(s, "stands"); }
     strandedStep(s, near?.h ?? null, near?.y ?? 0, world, o.solids, dt);
-    if (lit < 0 && s.lit >= 0) lightUp(s.w.x, s.w.y + 2.1, s.w.z);
+    if (lit < 0 && s.lit >= 0) lightUp(0, s.w.x, s.w.y + 2.1, s.w.z);
     for (const p of s.w.steps) print(p, s.w); s.w.steps.length = 0;
     if (rides(s) && !carrier) course.host(true);
   }
@@ -174,15 +174,15 @@ export function createStrangers(o: {
     frame(dt) {
       const { run } = course, leg = o.on() ? course.leg : null;
       if (run !== of || !o.on()) {
-        of = o.on() ? run : null; s = null; call = trap = shot = lies = fire = null; carrier = ""; brought = false; way = leg && lineOf(leg.from, leg.to); looking = leg ? look(leg) : null; flares?.clear(); if (!o.on()) home = null;
+        of = o.on() ? run : null; s = null; call = trap = lies = fire = null; shots[0] = shots[1] = null; carrier = ""; brought = false; way = leg && lineOf(leg.from, leg.to); looking = leg ? look(leg) : null; flares?.clear(); if (!o.on()) home = null;
       }
       if (looking) for (const until = performance.now() + 0.8; looking && performance.now() < until;) if (looking.next().done) looking = null;
       const f = o.flight(); if (dt <= 0) return;
-      if (shot) shot.t += dt; if (lies) lies.t += dt;
+      for (const q of shots) if (q) q.t += dt; if (lies) lies.t += dt;
       waits(dt);
       // A flare goes up over a load that somebody has lost, and over a wreck where nobody is.
-      if (call && way && !shot && call.kind !== "stranded" && [f, ...others().map((q) => q.f)].some((q) => !q.crashed && goesUp(call!, way!, q))) {
-        const y = o.soil(call.x, call.z); lightUp(call.x, y + 1.5, call.z);
+      if (call && way && !shots[1] && call.kind !== "stranded" && [f, ...others().map((q) => q.f)].some((q) => !q.crashed && goesUp(call!, way!, q))) {
+        const y = o.soil(call.x, call.z); lightUp(1, call.x, y + 1.5, call.z);
         if (call.kind === "load") { lies = { x: call.x + 1.6, y: y + 0.35, z: call.z + 0.9, t: 0 }; o.drops({ x: call.x, y: y + 0.21, z: call.z, kind: "cargo", turn: rand2(Math.round(call.x), Math.round(call.z), 663) * 6.28, tilt: 0.07 }); }
       }
       // One is helped down to whoever waits, as to a friend, and to a load that lies there, until one has stood beside it; and the storm is held back while one fetches somebody.
@@ -238,13 +238,13 @@ export function createStrangers(o: {
       if (s && !trodden && far < 460) tread(s.camp);
       if (fire && !hearth && Math.hypot(fire.x - f.x, fire.z - f.z) < READY) { hearth = o.camp().group; stage.scene.add(hearth); }
       if (hearth) { hearth.visible = !!fire && Math.hypot(fire.x - f.x, fire.z - f.z) < DRAWN; if (fire) hearth.position.set(fire.x - origin.x, fire.y, fire.z - origin.z); }
-      burning[0] = null; burning[1] = null;
-      if (shot) { const y = shot.y + flies(shot.t), drift = 0.55 * Math.max(0, shot.t - 1.5), wx = o.wind(shot.x, shot.z), on = shot.t < SHINES && y > o.soil(shot.x, shot.z) + 0.5; burning[0] = { x: shot.x + wx.x * drift, y, z: shot.z + wx.z * drift, burns: on ? BURNS - shot.t : -1, aloft: true }; }
-      if (lies) burning[1] = { x: lies.x, y: lies.y, z: lies.z, burns: lies.t < BURNS ? BURNS - lies.t : -1 };
-      if (flares && (shot || lies || flares.mesh.visible)) flares.show([burning[0] ?? OUT, burning[1] ?? OUT], origin, cam as never, air, dim, t, dt);
+      shots.forEach((shot, k) => { if (!shot) { burning[k] = null; return; } const y = shot.y + flies(shot.t), drift = 0.55 * Math.max(0, shot.t - 1.5), wx = o.wind(shot.x, shot.z), on = shot.t < SHINES && y > o.soil(shot.x, shot.z) + 0.5; burning[k] = { x: shot.x + wx.x * drift, y, z: shot.z + wx.z * drift, burns: on ? BURNS - shot.t : -1, aloft: true }; });
+      burning[2] = lies && { x: lies.x, y: lies.y, z: lies.z, burns: lies.t < BURNS ? BURNS - lies.t : -1 };
+      if (flares && (burning.some((q) => q) || flares.mesh.visible)) flares.show(burning.map((q) => q ?? OUT), origin, cam as never, air, dim, t, dt);
       signs.update({ x: f.x, y: f.y, z: f.z, speed: Math.hypot(f.vx, f.vy, f.vz), t, dt, hour: o.hour(), waits: smokes });
     },
   };
   return it;
 }
+interface Shot { x: number; y: number; z: number; t: number }
 const OUT: Burning = { x: 0, y: 0, z: 0, burns: -1 };
