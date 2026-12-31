@@ -86,7 +86,9 @@ void main() {
     }
     N = normalize(G - Ts * lean.x - Ta * lean.y);
     float tone = 1.25 * hide.z + 0.5 * (cloud.y - 0.5) + 0.35 * (cloud.z - 0.5) + 0.30 * (pores.w - 0.5);
-    colour = mix(vec3(0.094, 0.102, 0.110), vec3(0.292, 0.298, 0.302), smoothstep(0.05, 0.95, tone)); colour = mix(colour, vec3(0.392, 0.392, 0.388) * (0.75 + 0.5 * tone), 0.62 * under); colour = mix(colour, vec3(0.500, 0.482, 0.455), 0.9 * smoothstep(0.90, 1.20, 1.25 * hide.z));
+    colour = mix(vec3(0.094, 0.102, 0.110), vec3(0.292, 0.298, 0.302), smoothstep(0.05, 0.95, tone)); colour = mix(colour, vec3(0.392, 0.392, 0.388) * (0.75 + 0.5 * tone), 0.62 * under);
+    // (Below it is white and black in great blots, like marble, and no two of its kind have the same.)
+    { vec4 blots = texture(uVeil, at / vec2(71.0, 47.0) + 0.17); colour *= 1.0 - 0.66 * under * smoothstep(0.47, 0.56, blots.y + 0.35 * (cloud.x - 0.5) + 0.12 * (pores.w - 0.5)); } colour = mix(colour, vec3(0.500, 0.482, 0.455), 0.9 * smoothstep(0.90, 1.20, 1.25 * hide.z));
     // Leather that has been rubbed for a hundred years: pale on every little hill, dark in every crack.
     colour *= mix(0.52, 1.16, smoothstep(0.12, 0.62, cavity)); colour *= 1.0 - 0.46 * crease; open *= (1.0 - 0.50 * crease) * mix(0.50, 1.10, smoothstep(0.12, 0.66, cavity));
     colour = mix(colour, mix(vec3(0.290, 0.240, 0.165), vec3(0.420, 0.385, 0.320), pores.w) * (0.6 + 0.7 * cavity), 0.72 * crust);

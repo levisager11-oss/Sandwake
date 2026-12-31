@@ -12,8 +12,8 @@ export interface Body {
   there: boolean; lies: boolean;
   /** Its points from the nose to the tail, which way is up for each (unit length), and how fast each moves (m/s). */
   readonly at: Float64Array; readonly over: Float64Array; readonly moves: Float64Array;
-  /** How wide its mouth is open, how much its throat is blown up, how far its eye is open: 0 to 1 each; and where it looks: ahead and up, -1 to 1. */
-  gape: number; pouch: number; eye: number; looks: { x: number; y: number };
+  /** How wide its mouth is open, how much its throat is blown up, how far its eye is open: 0 to 1 each. (Where it looks: render/whale/gaze.ts.) */
+  gape: number; pouch: number; eye: number;
   readonly fins: readonly [right: Fin, left: Fin];
   /** Its fluke: how far it is bent up (radians), and how far its tips lag behind. */
   fluke: number; lags: number;
@@ -23,7 +23,7 @@ export interface Body {
   readonly skull: { x: number; y: number; z: number; wx: number; wy: number; wz: number; ux: number; uy: number; uz: number };
 }
 const fin = (): Fin => ({ sweep: 1.35, raise: -0.25, twist: 0 });
-export const newBody = (): Body => ({ there: false, lies: false, at: new Float64Array(KNOTS * 3), over: new Float64Array(KNOTS * 3).map((_, k) => k % 3 === 1 ? 1 : 0), moves: new Float64Array(KNOTS * 3), gape: 0, pouch: 0, eye: 0, looks: { x: 0, y: 0 }, fins: [fin(), fin()], fluke: 0, lags: 0, sheds: 0, skull: { x: 0, y: 0, z: 0, wx: 0, wy: 0, wz: -1, ux: 0, uy: 1, uz: 0 } });
+export const newBody = (): Body => ({ there: false, lies: false, at: new Float64Array(KNOTS * 3), over: new Float64Array(KNOTS * 3).map((_, k) => k % 3 === 1 ? 1 : 0), moves: new Float64Array(KNOTS * 3), gape: 0, pouch: 0, eye: 0, fins: [fin(), fin()], fluke: 0, lags: 0, sheds: 0, skull: { x: 0, y: 0, z: 0, wx: 0, wy: 0, wz: -1, ux: 0, uy: 1, uz: 0 } });
 /** The one there is, for whoever stands on it or flies into it. */
 export const whale: Body = newBody();
 

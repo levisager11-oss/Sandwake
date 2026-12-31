@@ -295,6 +295,9 @@ void main() {
       loose += uSkim[i].w * smoothstep(9.0, 2.0, abs(aside)) * smoothstep(-5.0, 1.0, along) * smoothstep(run + 7.0, run - 3.0, along);
     }
     loose = min(loose, 1.0);
+#if defined(SWELLS) && !defined(LAND)
+    loose *= 1.0 - 0.8 * turned.x;
+#endif
     if (loose > 0.01) {
       vec4 a = textureGrad(uVeil, w / vec2(9.0, 38.0) + vec2(0.0, uTime * -0.17), wx / vec2(9.0, 38.0), wy / vec2(9.0, 38.0));
       // (It thins out towards the foot, where the face is less steep: else it would end there as if cut off.)
@@ -327,7 +330,7 @@ void main() {
   sand *= 1.0 + (slides ? streak * 0.17 + (broad.z - 0.5) * 0.30 * (slip * 2.0 - 1.0) : 0.0) + slip * ((tongue.z - 0.5) * 0.26 + (sheet.z - 0.5) * 0.26 + (tongue.w - 0.42) * 0.36 + (sheet.w - 0.42) * 0.36) + (veil.z - 0.5) * 0.14 + (grains.w - 0.5) * 0.42 * close + (grains.z - 0.5) * 0.12 * close;
   sand *= 1.0 + loose * 0.24 + (grit.z - 0.5) * 0.9 * near;
 #if defined(SWELLS) && !defined(LAND)
-  sand *= 1.0 - turned.x * (0.20 + 0.30 * (broad.y - 0.35)) - 0.10 * turned.y;
+  sand *= mix(vec3(1.0), vec3(0.660, 0.632, 0.596), clamp(turned.x * (0.90 + 0.7 * (broad.y - 0.35)), 0.0, 1.0)) * (1.0 - 0.10 * turned.y);
 #endif
   // Less light gets down between the ripples.
   sand *= (1.0 - calm * fade.x * (0.20 - 0.42 * r1.z)) * (1.0 - calm * fade.y * (0.16 - 0.36 * r2.z));

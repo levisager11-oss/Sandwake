@@ -46,7 +46,7 @@ out vec3 vPos; out vec4 vHow; out vec2 vAt; // how much, how old, how far along 
 out vec3 vWay;
 void heap() {
   float boils = aFloor, t = uNow * 1.7; vec3 p = aFrom.xyz + vec3(uMoved.x, 0.0, uMoved.y), n = aGoes.xyz; float up = aSide.y, mid = up * (1.0 - up) * 4.0;
-  float a = sin(aSide.x * 0.9 + t * 2.1) * sin(aSide.x * 0.37 - t * 1.3) + 0.5 * sin(aSide.x * 2.3 - t * 3.7 + up * 5.0); p += (n * 0.9 * a + vec3(0.0, 0.7 * abs(a), 0.0)) * boils * mid;
+  float a = sin(aSide.x * 0.9 + t * 2.1) * sin(aSide.x * 0.37 - t * 1.3) + 0.5 * sin(aSide.x * 2.3 - t * 3.7 + up * 5.0); p += (n * 0.55 * a + vec3(0.0, 0.40 * abs(a), 0.0)) * boils * mid;
   vPos = p; vWay = n; vHow = vec4(aGoes.w, boils, aSide.x, -3.0); vAt = vec2(up, aFrom.w); gl_Position = aGoes.w < 0.003 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 // Two wings that fold along its back. It is up in a moment, and then away in wide bends with the others.
@@ -82,15 +82,15 @@ const FRAGMENT = LIT_GLSL + SHADE_GLSL + /* glsl */`
 in vec3 vWay; in vec3 vPos; in vec4 vHow; in vec2 vAt; out vec4 oColour; uniform sampler2D uVeil; uniform float uNow;
 void main() {
   vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / dist; float a, side = 1.0;
-  // (A bird: pale below, dark above and at the ends of its wings, and far off no more than a fleck.)
-  if (vHow.w < -1.5) { vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos))); if (n.y < 0.0) n = -n; float under = step(V.y, 0.0); vec3 own = mix(vec3(0.115, 0.088, 0.062), vec3(0.42, 0.37, 0.30), 0.65 * under) * (1.0 - 0.65 * smoothstep(0.55, 0.95, abs(vAt.x))); vec3 seen = own * (uSunLight * reaches(vPos) * max(dot(n, uLamp) * (1.0 - 2.0 * under), 0.12) + around(vec3(0.0, 1.0 - 1.6 * under, 0.0), 1.0)); oColour = vec4(through(seen, vPos, V, dist), 1.0); return; }
   if (vHow.w < -2.5) {
     // Loose sand, thrown up against it: lumpy where it boils, smooth where only the wind has been; it ends in grains and not in a line.
     vec2 q = vPos.xz + vec2(vPos.y, -vPos.y) * 0.8; vec4 large = texture(uVeil, q / 17.0 + vHow.y * vec2(uNow * 0.09, -uNow * 0.05)), small = texture(uVeil, q / 4.3 - vHow.y * vec2(uNow * 0.21, uNow * 0.13)); float up = vAt.x, tear = 0.55 * (large.y - 0.5) + 0.60 * (small.y - 0.5);
     a = smoothstep(0.02, 0.30, up + tear * mix(0.30, 0.55, vHow.y)) * smoothstep(1.0, 0.60, up + 0.5 * tear) * vHow.x; if (a < 0.01) { oColour = vec4(0.0); return; }
-    vec3 N = normalize(vWay + (vec3(large.x, 0.5, large.z) - 0.5) * mix(0.8, 1.9, vHow.y) + (vec3(small.x, 0.5, small.z) - 0.5) * mix(0.7, 1.5, vHow.y)); if (dot(N, V) < 0.0) N = normalize(N - V * dot(N, V) * 1.02); vec2 shade = pastWhale(vPos + vWay * 0.4); float foot = mix(0.55, 1.0, smoothstep(0.0, 0.5, up));
-    vec3 colour = SAND * (0.86 + 0.24 * small.w) * (uSunLight * rough(N, V) * reaches(vPos) * shaded(vPos) * shade.x + around(N, foot * mix(1.0, shade.y, 0.6))); oColour = vec4(through(colour, vPos, V, dist) * a, a); return;
+    vec3 N = normalize(vWay + (vec3(large.x, 0.5, large.z) - 0.5) * mix(0.7, 1.1, vHow.y) + (vec3(small.x, 0.5, small.z) - 0.5) * mix(0.6, 0.9, vHow.y)); if (dot(N, V) < 0.0) N = normalize(N - V * dot(N, V) * 1.02); vec2 shade = pastWhale(vPos + vWay * 0.4); float foot = mix(0.55, 1.0, smoothstep(0.0, 0.5, up));
+    vec3 colour = SAND * mix(vec3(0.96, 0.955, 0.95), vec3(0.76, 0.735, 0.70), vHow.y) * (0.80 + 0.30 * small.w + 0.25 * (large.y - 0.5)) * (uSunLight * rough(N, V) * reaches(vPos) * shaded(vPos) * shade.x + around(N, foot * mix(1.0, shade.y, 0.6))); oColour = vec4(through(colour, vPos, V, dist) * a, a); return;
   }
+  // (A bird: pale below, dark above and at the ends of its wings, and far off no more than a fleck.)
+  if (vHow.w < -1.5) { vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos))); if (n.y < 0.0) n = -n; float under = step(V.y, 0.0); vec3 own = mix(vec3(0.115, 0.088, 0.062), vec3(0.42, 0.37, 0.30), 0.65 * under) * (1.0 - 0.65 * smoothstep(0.55, 0.95, abs(vAt.x))); vec3 seen = own * (uSunLight * reaches(vPos) * max(dot(n, uLamp) * (1.0 - 2.0 * under), 0.12) + around(vec3(0.0, 1.0 - 1.6 * under, 0.0), 1.0)); oColour = vec4(through(seen, vPos, V, dist), 1.0); return; }
   if (vHow.w < 0.0) {
     // (A clod of sand that still holds together: a rough ball, lit as one; it crumbles as it flies.)
     vec3 A = normalize(cross(vec3(0.0, 1.0, 0.0), V)), B = cross(V, A); vec4 torn = texture(uVeil, vAt * 0.23 + vHow.y * 0.004 + vWay.xz * 0.1), fine = texture(uVeil, vAt * 0.71 + 0.3); float r = length(vAt) * (0.70 + 0.42 * torn.y + 0.34 * (fine.y - 0.3)); a = smoothstep(0.98, 0.84, r) * vHow.x * smoothstep(3.0, 9.0, dist); if (a < 0.02) { oColour = vec4(0.0); return; }
@@ -99,7 +99,8 @@ void main() {
   {
     // It leaves the edge as a sheet, falls apart into strings, and what is left of those is dust.
     vec4 one = texture(uVeil, vec2(vHow.z / 39.0, (vHow.w - 4.0 * uNow) / 88.0)), two = texture(uVeil, vec2(vHow.z / 12.0 + 0.4, vHow.w / 31.0 - uNow * 0.29)), wide = texture(uVeil, vec2(vHow.z / 90.0 + uNow * 0.013, vHow.w / 85.0 - uNow * 0.09)); float old = vHow.y / ${(ROWS * EVERY).toFixed(2)}, torn = one.x * 0.38 + two.x * 0.24 + 0.55 * wide.y + 0.18 * (wide.z - 0.5);
-    a = smoothstep(0.50 + 0.30 * old, 0.86 + 0.20 * old, torn + 0.42 * (vHow.x - 0.55)) * smoothstep(0.0, 0.35, vHow.x) * mix(0.80, 0.22, smoothstep(0.0, 0.85, old)) * (1.0 - smoothstep(0.75, 1.0, old)); side = 0.60 + 0.9 * (two.x - 0.35) + 0.5 * (wide.y - 0.5);
+    // (Where there is a lot of it it falls in strings; what is drawn out thin has no strings any more and is only a veil.)
+    float strings = smoothstep(0.50 + 0.30 * old, 0.86 + 0.20 * old, torn + 0.42 * (vHow.x - 0.55)), veil = 0.62 * vHow.x * smoothstep(0.15, 0.75, wide.y + 0.4 * (wide.z - 0.5)); a = mix(veil, strings, smoothstep(0.30, 0.72, vHow.x)) * smoothstep(0.0, 0.35, vHow.x) * mix(0.80, 0.22, smoothstep(0.0, 0.85, old)) * (1.0 - smoothstep(0.75, 1.0, old)); side = 0.60 + 0.9 * (two.x - 0.35) + 0.5 * (wide.y - 0.5);
   }
   a *= smoothstep(1.0, 6.0, dist); if (a < 0.004) { oColour = vec4(0.0); return; }
   float ahead = max(dot(-V, uLamp), 0.0), sun = reaches(vPos); vec3 colour = vec3(0.660, 0.560, 0.430) * (uSunLight * sun * (0.40 * side + 0.75 * ahead * ahead * ahead) + around(vec3(0.0, 0.35, 0.0), 0.9) * 0.95);

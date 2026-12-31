@@ -15,7 +15,8 @@ vec2 pastWhale(vec3 p) {
   for (int i = 0; i < ${RODS}; i++) {
     vec4 A = uRodA[i], B = uRodB[i]; vec3 e = B.xyz - A.xyz, q = A.xyz - p; float el = dot(e, uLamp), ee = max(dot(e, e), 1e-3);
     float u = clamp((el * dot(q, uLamp) - dot(q, e)) / max(ee - el * el, 1e-3), 0.0, 1.0), r = mix(A.w, B.w, u); vec3 c = q + e * u; float t = dot(c, uLamp), soft = 0.30 + 0.011 * max(t, 0.0);
-    if (t > -r) left_.x = min(left_.x, smoothstep(-soft, soft, length(c - uLamp * t) - r));
+    // (Only what stands towards the lamp: on its sunny side the sand is as bright as elsewhere, right up to its skin.)
+    left_.x = min(left_.x, mix(1.0, smoothstep(-soft, soft, length(c - uLamp * t) - r), smoothstep(-0.10 * r, 0.22 * r, t)));
     float v = clamp(-dot(q, e) / ee, 0.0, 1.0); c = q + e * v; r = mix(A.w, B.w, v); float d = max(length(c), 0.1); dark = max(dark, min(r * r / (d * d), 1.0) * clamp(0.40 + 0.60 * c.y / d, 0.0, 1.0));
   }
   left_.y = 1.0 - 0.80 * dark; return left_;
@@ -28,7 +29,7 @@ vec2 turnedAt(vec2 p, float torn) {
   float much = smoothstep(1.5, 7.0, uSwellB.y); vec2 all = vec2(0.0);
   if (much > 0.0) {
     float dx = p.x - uSwellA.x, dz = p.y - uSwellA.y, a = dx * uSwellA.z - dz * uSwellA.w, b0 = dx * uSwellA.w + dz * uSwellA.z, t = max(-a, 0.0), b = b0 - uSwellB.x * t * t * 0.5, c = ${f(APART)} + ${f(PARTS)} * t;
-    float back = exp(-b * b / ${f(WIDE * WIDE)} - a * a / (a > 0.0 ? ${f(BROW * BROW)} : ${f(TAIL * TAIL)})), wake = smoothstep(6.0, 40.0, t) * (1.0 - smoothstep(120.0, 290.0, t)) * exp(-b * b / (c * c * 0.90));
+    float back = exp(-b * b / ${f(2.1 * WIDE * WIDE)} - a * a / (a > 0.0 ? ${f(BROW * BROW)} : ${f(TAIL * TAIL)})), wake = smoothstep(6.0, 40.0, t) * (1.0 - smoothstep(120.0, 290.0, t)) * exp(-b * b / (c * c * 0.90));
     all = much * vec2(max(smoothstep(0.10, 0.42, back + 0.30 * torn), 0.85 * smoothstep(0.16, 0.62, wake + 0.55 * torn)), smoothstep(0.12, 0.40, back) * smoothstep(0.98, 0.66, back) * (a > 0.0 ? 1.0 : exp(a / 30.0)));
   }
   for (int i = 0; i < 2; i++) { vec4 A = uDentA[i], B = uDentB[i]; float dx = p.x - A.x, dz = p.y - A.y, a = max(abs(dx * A.z - dz * A.w) - B.x, 0.0), b = dx * A.w + dz * A.z, q = sqrt(a * a + b * b) / max(B.y, 1.0), deep = B.z < 0.0 ? smoothstep(3.0, 8.0, -B.z) : smoothstep(0.3, 2.5, max(B.z, B.w)); all = max(all, deep * vec2(smoothstep(2.9, 2.0, q - 0.8 * torn), smoothstep(2.6, 1.9, q) * smoothstep(0.2, 0.7, q))); }

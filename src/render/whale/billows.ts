@@ -26,10 +26,10 @@ export function createBillows(light: Light, soot: IUniform, level0: number): Bil
     vertexShader: /* glsl */`
       attribute vec4 aFrom, aGoes, aLook; // where, and when; how fast, and for how long; its size, how much it grows, how thick; how it is turned, and in whole numbers how much it hangs, 0 to 15
       uniform float uNow; uniform vec2 uMoved, uDrift; uniform vec3 uSunDir;
-      varying vec2 vAt; varying float vA, vFar, vSeed, vOld, vUp, vTone, vStretch; varying vec3 vEye, vSun;
+      varying vec2 vAt; varying float vA, vFar, vSeed, vOld, vUp, vTone, vStretch, vSoft; varying vec3 vEye, vSun;
       ${BEFORE_GLSL}${CLEAR_GLSL}
       void main() {
-        float age = uNow - aFrom.w, k = age / max(aGoes.w, 0.01); vAt = position.xy; vA = 0.0; vFar = 1.0; vSeed = fract(aLook.w); vOld = k; vEye = vec3(0.0, 1.0, 0.0); vSun = vec3(0.0); vUp = 0.0; vTone = 1.0; vStretch = 0.0;
+        float age = uNow - aFrom.w, k = age / max(aGoes.w, 0.01); vAt = position.xy; vA = 0.0; vFar = 1.0; vSeed = fract(aLook.w); vOld = k; vEye = vec3(0.0, 1.0, 0.0); vSun = vec3(0.0); vUp = 0.0; vTone = 1.0; vStretch = 0.0; vSoft = 7.0;
         if (k < 0.0 || k >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
         // What is thrown up is soon as slow as the air round it, sinks a little, and goes with the wind.
         float hangs = floor(aLook.w) / 15.0, c = mix(0.45, 1.5, hangs), slow = (1.0 - exp(-c * age)) / c; vec3 p = aFrom.xyz + vec3(uMoved.x, 0.0, uMoved.y) + aGoes.xyz * slow;
@@ -37,7 +37,7 @@ export function createBillows(light: Light, soot: IUniform, level0: number): Bil
         float size = aLook.x + aLook.y * (1.0 - exp(-age / (0.16 * aGoes.w + 0.4))) + 0.12 * aLook.y * k, turn = vSeed * 40.0 + age * (vSeed - 0.5) * 0.22, co = cos(turn), si = sin(turn);
         // (What is thrown up like a jet is drawn out along its way.)
         float jet = 1.0 - smoothstep(0.24, 0.5, hangs); if (jet > 0.0) { vec2 go = (viewMatrix * vec4(aGoes.xyz * exp(-c * age) - vec3(0.0, 11.0 * (1.0 - exp(-c * age)) / c, 0.0), 0.0)).xy; float l = length(go), much = jet * smoothstep(2.0, 9.0, l); go = l > 0.01 ? go / l : vec2(0.0, 1.0); vec2 w = normalize(mix(vec2(co, si), vec2(go.y, -go.x), much) + 1e-4); co = w.x; si = w.y; vStretch = much; }
-        vec4 mv = viewMatrix * vec4(p, 1.0); mv.xy += mat2(co, si, -si, co) * (position.xy * mix(vec2(1.22, 0.86), vec2(0.82, 1.45), vStretch)) * size; vTone = mix(0.62, 1.12, smoothstep(-2.0, 22.0, p.y - aFrom.y + 9.0 * fract(vSeed * 7.3))); vFar = -mv.z; float far = distance(p, cameraPosition); vEye = (cameraPosition - p) / max(far, 0.1);
+        vec4 mv = viewMatrix * vec4(p, 1.0); mv.xy += mat2(co, si, -si, co) * (position.xy * mix(vec2(1.22, 0.86), vec2(0.82, 1.45), vStretch)) * size; vTone = mix(0.62, 1.12, smoothstep(-2.0, 22.0, p.y - aFrom.y + 9.0 * fract(vSeed * 7.3))); vFar = -mv.z; vSoft = clamp(0.40 * size, 0.5, 6.0); float far = distance(p, cameraPosition); vEye = (cameraPosition - p) / max(far, 0.1);
         vSun = vec3(mat2(co, -si, si, co) * (viewMatrix * vec4(uSunDir, 0.0)).xy, (viewMatrix * vec4(uSunDir, 0.0)).z); vUp = mat2(co, si, -si, co)[0].y * position.x + mat2(co, si, -si, co)[1].y * position.y;
         // (Nobody sees much of a cloud they are in: it thins out right before the eye.)
         vA = aLook.z * smoothstep(0.0, 0.03, k) * smoothstep(0.0, 0.32, age) * pow(1.0 - k, 1.4) * unveiled(p) * smoothstep(0.15 * size, 1.5 * size + 4.0, far) * pow(clear(cameraPosition.y, p.y, far).g, 0.7);
@@ -45,7 +45,7 @@ export function createBillows(light: Light, soot: IUniform, level0: number): Bil
       }`,
     fragmentShader: /* glsl */`
       uniform vec3 uSunDir, uSun, uSky, uBounce; uniform vec2 uDim; uniform sampler2D uTorn; uniform float uFine;
-      varying vec2 vAt; varying float vA, vFar, vSeed, vOld, vUp, vTone, vStretch; varying vec3 vEye, vSun;
+      varying vec2 vAt; varying float vA, vFar, vSeed, vOld, vUp, vTone, vStretch, vSoft; varying vec3 vEye, vSun;
       ${OVER_GLSL}
       // Noise out of the single grains of a ready picture: a soft value between four of them. And the puffs of a cloud: round heads with sharp creases between them.
       float grain(vec2 p) { vec2 i = floor(p), q = fract(p); return texture2D(uTorn, (i + q * q * (3.0 - 2.0 * q) + 0.5) / 512.0, -16.0).w; }
@@ -56,7 +56,7 @@ export function createBillows(light: Light, soot: IUniform, level0: number): Bil
         vec2 at = vAt * (1.55 + 0.6 * vSeed) * mix(vec2(1.0), vec2(1.45, 0.80), vStretch) + vSeed * vec2(311.0, 177.0) + vec2(vOld * 1.1, 0.0); float young = smoothstep(0.30, 0.0, vOld), large = puffs(at), mid_ = puffs(at * 2.3 + 17.0), small = uFine > 0.5 ? puffs(at * 5.1 + 41.0) : 0.5, cloud = large * 0.54 + mid_ * 0.29 + small * 0.17;
         // (What has hung in the air for a while has no edges any more, and from afar one sees no heads on the heads.)
         float calm = max(smoothstep(0.06, 0.45, vOld), 0.7 * smoothstep(140.0, 520.0, vFar)); cloud = mix(cloud, 0.47 + 0.42 * (grain(at * 0.8 + 5.0) + 0.6 * grain(at * 1.7 + 23.0) - 0.8), calm * 0.86); large = mix(large, 0.5, calm * 0.7); mid_ = mix(mid_, 0.5, calm * 0.9);
-        float inner = 1.0 - r * r, thick = inner * (0.50 + 1.9 * (cloud - 0.40)) - 0.10 * r, a = smoothstep(0.02, mix(0.62, 0.26 + 0.34 * vStretch, young), thick) * vA; if (a < 0.004) discard; a *= free(vFar, 7.0);
+        float inner = 1.0 - r * r, thick = inner * (0.50 + 1.9 * (cloud - 0.40)) - 0.10 * r, a = smoothstep(0.02, mix(0.62, 0.26 + 0.34 * vStretch, young), thick) * vA; if (a < 0.004) discard; /* (A small one may come right up to a surface: else there would be none where it breaks through.) */ a *= free(vFar, vSoft);
         // Which side of a head is lit is asked a little towards the sun: what stands there keeps the light off.
         vec2 to = vSun.xy * 0.34; float before = puffs(at + to) * 0.55 + puffs(at * 2.3 + 17.0 + to * 1.6) * 0.45, relief = clamp(0.5 + 1.15 * (1.0 - 0.8 * calm) * (large * 0.55 + mid_ * 0.45 - before), 0.0, 1.0);
         float side = clamp(0.40 * relief + 0.42 * (0.5 + 0.5 * dot(vec3(vAt, sqrt(inner)), vSun)) + 0.42 * cloud, 0.03, 1.3), ahead = max(dot(-vEye, uSunDir), 0.0), glow = 0.16 / pow(max(1.32 - 1.20 * ahead, 0.05), 1.5);

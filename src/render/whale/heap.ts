@@ -41,7 +41,7 @@ export function createHeap(level: number): Heap {
         if (stands) { ox = x - f.x; oz = z - f.z; tx = f.wx; ty = f.wy; tz = f.wz; } else { const e = a > 0 ? 1 : -1; ox = f.ax * e; oz = f.az * e; put(b, s, a - 0.12 * e); tx = p.x - x; ty = p.y - y; tz = p.z - z; }
         const l = hypot(ox, oz) || 1, m = hypot(tx, ty, tz) || 1; q.x = x; q.y = y; q.z = z; q.ox = ox / l; q.oz = oz / l; q.tx = tx / m; q.ty = ty / m; q.tz = tz / m;
         // Uneven, as everything is that the wind has made, or something this large has torn open.
-        const wave = 0.5 + 0.5 * sin(k * 1.7 + 0.9 * sin(k * 0.61)), other = 0.5 + 0.5 * sin(k * 0.83 + 2), ends = stands ? 1 : smooth(-1.5, 5, s) * smooth(101, 84, s); q.boils = quick; q.high = (stands ? 1.5 + 2.9 * quick * (0.45 + 0.9 * wave) : 0.45 + 0.75 * wave + 2.4 * quick * (0.4 + 0.8 * other)) * (0.35 + 0.65 * ends); q.wide = stands ? 4.2 + 4.5 * quick * (0.6 + 0.6 * other) : 1.7 + 2.0 * other + 3.6 * quick; q.much = found ? grown * (0.55 + 0.45 * ends) : 0;
+        const wave = 0.5 + 0.5 * sin(k * 1.7 + 0.9 * sin(k * 0.61)), other = 0.5 + 0.5 * sin(k * 0.83 + 2), ends = stands ? 1 : smooth(-1.5, 5, s) * smooth(101, 84, s); q.boils = quick; q.high = (stands ? 1.5 + 2.9 * quick * (0.45 + 0.9 * wave) : 0.22 + 0.50 * wave + 2.6 * quick * (0.4 + 0.8 * other)) * (0.35 + 0.65 * ends); q.wide = stands ? 4.2 + 4.5 * quick * (0.6 + 0.6 * other) : 1.3 + 1.7 * other + 4.0 * quick; q.much = found ? grown * (0.55 + 0.45 * ends) : 0;
       }
     },
   };

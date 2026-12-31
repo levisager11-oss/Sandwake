@@ -54,14 +54,14 @@ export function* paintHide(sharp: number): Generator<undefined, DataTexture> {
       const s = (i + 0.5) * dx0, k = j * w + i, wide = wideAt(s), turn = m / max(1.5, wide); let y = 0, p = 0.42;
       const bx = noise(s / 9, a / 7, 1131), by = noise(s / 5, a / 5, 1132);
       // Long folds along its flanks, that part and meet again; short ones across, behind its head, at its fins and where its tail begins to work.
-      const flank = smooth(0.5, 1.0, turn) * smooth(2.7, 2.0, turn), r1 = 1 - abs(noise(s / 13 + 0.35 * bx, a / 2.3 + 1.5 * bx + 0.7 * by + s / 34, 1133)), some_ = smooth(-0.35, 0.45, noise(s / 7.5, a / 4.2, 1145)), neck = bell((s - 31.5) / 5.5) + 0.8 * bell((s - 40) / 6) * bell((turn - 1.9) / 0.7) + 0.55 * smooth(74, 92, s), r2 = 1 - abs(noise(s / 1.25 + 0.7 * by, a / 9 + 0.3 * bx, 1134));
-      y -= 0.62 * flank * smooth(0.80, 0.985, r1) * (0.15 + 0.85 * some_) + 0.50 * min(1, neck) * smooth(0.76, 0.98, r2);
+      const above = smooth(2.05, 1.55, turn), flank = smooth(0.5, 1.0, turn) * smooth(2.7, 2.0, turn), r1 = 1 - abs(noise(s / 13 + 0.35 * bx, a / 2.3 + 1.5 * bx + 0.7 * by + s / 34, 1133)), some_ = smooth(-0.35, 0.45, noise(s / 7.5, a / 4.2, 1145)), neck = (bell((s - 31.5) / 5.5) + 0.6 * bell((s - 40) / 6) * bell((turn - 1.6) / 0.6)) * (0.10 + 0.90 * above) + 0.55 * smooth(74, 92, s), r2 = 1 - abs(noise(s / 1.25 + 0.7 * by, a / 9 + 0.3 * bx, 1134));
+      y -= 0.50 * flank * smooth(0.80, 0.985, r1) * (0.15 + 0.85 * some_) + 0.50 * min(1, neck) * smooth(0.76, 0.98, r2);
       const deep = flank * (0.1 + 0.9 * some_) * smooth(0.88, 0.99, r1) * 0.7 + min(1, neck) * smooth(0.88, 0.99, r2) * 0.75;
       // It is old and lean: its ribs show, and the knuckles of its spine.
       y += 0.16 * smooth(33, 38, s) * smooth(66, 56, s) * bell((turn - 1.05) / 0.45) * sin(2 * PI * (s + 1.6 * turn) / 2.7) * (0.6 + 0.4 * bx);
       y += 0.32 * noise(s / 3.4, a / 2.8, 1135) + 0.12 * noise(s / 1.3, a / 1.1, 1136);
       // Loose skin hangs in shallow folds that cross each other, everywhere a little.
-      const g1 = 1 - abs(noise(s / 5.5 + a / 7.5, (a - s * 0.55) / 2.1 + 0.6 * by, 1143)), g2 = 1 - abs(noise(s / 6.5 - a / 6.0, (a + s * 0.7) / 2.6 + 0.6 * bx, 1144)), loose = 0.35 + 0.65 * smooth(-0.2, 0.5, bx + 0.5 * by); y -= loose * (0.20 * smooth(0.80, 0.99, g1) + 0.17 * smooth(0.82, 0.99, g2));
+      const g1 = 1 - abs(noise(s / 5.5 + a / 7.5, (a - s * 0.55) / 2.1 + 0.6 * by, 1143)), g2 = 1 - abs(noise(s / 6.5 - a / 6.0, (a + s * 0.7) / 2.6 + 0.6 * bx, 1144)), loose = (0.35 + 0.65 * smooth(-0.2, 0.5, bx + 0.5 * by)) * (s < 62 ? 0.15 + 0.85 * above : 1); y -= loose * (0.20 * smooth(0.80, 0.99, g1) + 0.17 * smooth(0.82, 0.99, g2));
       // Bleached on its back by a hundred years of sun; dark round its eye and at its lips; stained in clouds.
       p += 0.20 * smooth(1.1, 0.2, turn) + 0.24 * bx + 0.16 * by + 0.10 * noise(s / 1.6, a / 1.4, 1137) - 0.20 * bell(hypot(s - 28.6, m - 13.5) / 3.5); const c = noise(s / 4.2, a / 3.6, 1138) + 0.5 * noise(s / 1.4, a / 1.3, 1139);
       const fine = loose * 0.45 * max(smooth(0.92, 1, g1), smooth(0.93, 1, g2)); h[k] = y; pale[k] = p - 0.25 * deep - 0.10 * fine; crust[k] = 0.5 - 0.5 * clamp(deep + fine, 0, 1) + 0.42 * smooth(0.62, 1.0, c);
