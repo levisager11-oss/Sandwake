@@ -25,6 +25,8 @@ export interface PetState {
 const WIDE = 0.4, LONG = 0.5, HIGH = 0.4, FLARE = 1.16;
 /** Where the calf lies in it: the middle of its belly; and from there where its neck begins, and how long that is. */
 const LIES = [0, 0.35, -0.08] as const, ROOT = [0, 0.1, 0.27] as const, NECK = 0.46;
+/** In somebody's arms it is as large as arms can hold, whatever aircraft has brought it. */
+const ARMFUL = 0.82;
 /** Its joints, counted from the first of them (joints.ts). */
 const BASKET = 0, BELLY = 1, THROAT = 2, HEAD = 3, EARS = 4, HEELS = 5;
 
@@ -91,7 +93,7 @@ export function createPet(): { readonly frames: readonly Frame[]; move(q: PetSta
       if (q.held) {
         // Out of the basket and into somebody's arms, over its rim.
         const { x, y, z, yaw, much } = q.held, u = smooth(0, 1, much), size = Math.hypot(base[0], base[1], base[2]); copy(from, belly); place(belly, from[9] + (x - from[9]) * u, from[10] + (y - from[10]) * u + 0.55 * size * Math.sin(Math.PI * u), from[11] + (z - from[11]) * u);
-        back(belly, yaw * u + 0.34 * (1 - wakes) * (1 - u)); pitch(belly, 0.16 * u); for (let i = 0; i < 9; i++) belly[i] *= size;
+        back(belly, yaw * u + 0.34 * (1 - wakes) * (1 - u)); pitch(belly, 0.16 * u); for (let i = 0; i < 9; i++) belly[i] *= size + (ARMFUL - size) * u;
       }
       // The neck: along the rim while it sleeps, up when it looks about, drawn in and low when it hides.
       const glance = 0.75 * Math.sin(t * 0.83) * smooth(-0.2, 0.5, Math.sin(t * 0.31)) + 0.25 * Math.sin(t * 2.3) * smooth(0.12, 0.3, fear); let yaw = 0.3 * (1 - wakes) + glance * awake * (1 - reach) + 0.75 * hides, bow = 1.52 * (1 - wakes) + (0.22 - 0.1 * smooth(0.1, 0.3, fear)) * awake + 1.28 * hides * wakes;
