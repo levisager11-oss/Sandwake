@@ -77,8 +77,8 @@ export function take(told: unknown): Word | null {
     if (all.length) word.e = Object.fromEntries(all.map(([who, [at, held]]) => [who, [at, held]]));
   }
   const afoot = w === undefined ? null : takeAfoot(w), within = i === undefined ? null : takeWithin(i);
-  // (Somebody inside who does not say where they stand is nowhere; and where that is means nothing without the house.)
-  if (afoot && (within || i === undefined)) word.w = afoot; if (afoot && within) word.i = within;
+  // (Somebody inside who does not say where they stand is nowhere; and where that is means nothing without the house. But whoever has been swallowed is gone at once, long before they wake up in there.)
+  if (afoot && (within || i === undefined)) word.w = afoot; if (within && (afoot || within.at === "whale")) word.i = within;
   if (r !== undefined && takeWild(r)) word.r = r as string;
   const whale = q === undefined ? null : takeWhale(q); if (whale) word.q = whale; { const { j } = told as { j?: unknown }; if (j === 1 || j === 2) word.j = j; }
   if ((told as { b?: unknown }).b === 1) word.b = 1; if ((told as { o?: unknown }).o === 1) word.o = 1;

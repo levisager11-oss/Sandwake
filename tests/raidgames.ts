@@ -26,6 +26,7 @@ const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b
 export interface Game {
   me: string; open: boolean; f: Flight; hands: Controls; course: Course; crew: Crew; convoy: Convoy; settings: ReturnType<typeof fresh>; caught: number;
   /** Everything one has heard of the raid so far, and all it has cost the hull. */
+  /** The whale has them: their aircraft stands still in there. */ eaten?: boolean;
   told: { type: RaidEvent["type"]; t: number; x: number; y: number; z: number }[]; cost: number; longest: number;
 }
 /** What somebody does with the stick; null: flies on to the haven by themselves, at a height of 110 m. */
@@ -54,7 +55,7 @@ export function raidGames(o: { crafts: Craft[]; seed: number; leg: number; start
     g.f = createFlight(spec, { x: at.x + 200 * i, y: height(at.x + 200 * i, at.z) + 60, z: at.z, heading: at.heading, speed: 40 });
     const line: Line = { me: g.me, say(what) { if (!g.open) return; g.longest = Math.max(g.longest, JSON.stringify(what).length); all.forEach((_, k) => { if (k !== i && all[k].open) post.send(now, { from: i, to: k, what }); }); }, hear(fn) { hear[i] = fn; }, gone(fn) { gone[i] = fn; }, close() { g.open = false; all.forEach((_, k) => { if (k !== i) gone[k](g.me); }); } };
     g.course = createCourse({ flight: () => g.f, craft: () => spec, settings: g.settings, legUi, havenUi, onEarned() {}, onLanded() {}, onAgain() {}, onOut() {}, onRetry() {}, onOver: () => ({ best: 0, name: "" }) });
-    g.crew = createCrew(line, { world: WORLD, clock: () => clock(i), ways: waysFrom, seed: o.seed, hour: 9.4, name: g.me, flight: () => ({ kind, sail: null, f: g.f, hands: g.hands }) });
+    g.crew = createCrew(line, { world: WORLD, clock: () => clock(i), ways: waysFrom, seed: o.seed, hour: 9.4, name: g.me, flight: () => ({ kind, sail: null, f: g.f, hands: g.hands }), within: () => g.eaten ? { at: "whale" } : null });
     const stand = (p: { x: number; z: number } | null): void => { g.caught = 0; if (p) { g.f = createFlight(spec, { x: p.x, z: p.z, y: height(p.x, p.z) + spec.stand, heading: 0, speed: 0 }); g.f.onSand = true; g.f.rest = 1; } };
     g.convoy = createConvoy({ crew: g.crew, course: g.course, flight: () => g.f, fell: stand, put({ x, z, up, heading, stands }, there) { g.f = createFlight(spec, { x, z, y: (stands ? stands.table.top : height(x, z) + up) + spec.stand, heading, speed: stands ? 0 : 42 }); if (stands) { g.f.onSand = true; g.f.rest = 1; } there(); } });
     all.push(g);
@@ -78,7 +79,7 @@ export function raidGames(o: { crafts: Craft[]; seed: number; leg: number; start
     const t = clock(i), { course, convoy } = g; g.crew.step(t); convoy.frame(t);
     for (let s = 0; s < 120 / it.fps; s++) {
       if (convoy.on) convoy.step(t, 1 / 120);
-      const { run } = course;
+      const { run } = course; if (g.eaten) { course.after(1 / 120, true); heard(g); continue; }
       if (convoy.doing === "down" && !run.end) { g.caught = course.stand({ x: g.f.x, y: g.f.y, z: g.f.z }, g.caught, false, 1 / 120); heard(g); continue; }
       if (convoy.carrier) { const p = g.crew.people.get(convoy.carrier)?.friend?.f; if (p) Object.assign(g.f, { x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, heading: p.heading, above: p.above, onSand: p.onSand }); course.after(1 / 120); heard(g); continue; }
       if (convoy.on && run.end && run.end !== "landed" && convoy.doing === "flies") { const p = convoy.fall(); g.caught = 0; if (p) { g.f = createFlight(g.f.spec, { x: p.x, z: p.z, y: height(p.x, p.z) + g.f.spec.stand, heading: 0, speed: 0 }); g.f.onSand = true; g.f.rest = 1; } continue; }

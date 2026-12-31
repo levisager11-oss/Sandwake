@@ -6,15 +6,16 @@ import { Box3, Group, Mesh, Skeleton, SkinnedMesh, Sphere, Vector3, type DataTex
 import type { CargoKind } from "../../run/journey";
 import type { AircraftModel, Pose } from "../api";
 import { clothMaterial } from "./cloth";
-import { aim, back, copy, frame, lift, outOf, pitch, place, walk, type Frame } from "./frame";
+import { aim, back, copy, frame, into, lift, outOf, pitch, place, walk, type Frame } from "./frame";
 import { glassMaterial } from "./glass";
 import { createHarm, type Spot } from "./harm";
 import {
-  ARM, BEAK, BLADE, BODY, DART, EDGE, EDGE_JOINTS, FLOOR, FORE, GILL, GILLS, HAND, HEAD, LAMP, LID, LOAD, LOADS, LOOK, PILOT, RAM, RIB, RIB_JOINTS, ROPE, SHANK, SPUR, TAIL, TAIL_WIRE, THIGH, TOES, VANE, WIRE, jointsFor, sideJoints, sideOf,
+  ARM, BEAK, BLADE, BODY, DART, EDGE, EDGE_JOINTS, FLOOR, FORE, GILL, GILLS, HAND, HEAD, LAMP, LID, LOAD, LOADS, LOOK, PILOT, RAM, RIB, RIB_JOINTS, ROPE, SHANK, SPUR, TAIL, TAIL_WIRE, THIGH, TOES, VANE, WIRE, jointsFor, petAt, sideJoints, sideOf,
 } from "./joints";
 import type { Kit, Point } from "./kit";
 import { createLife } from "./life";
 import { metalMaterial } from "./metal";
+import { createPet, type PetState } from "./pet";
 import { AHEAD, EYES, foldPillion, type Berth } from "./pillion";
 import { createRest } from "./rest";
 import { NODES, createRig, solve } from "./rig";
@@ -27,6 +28,7 @@ import { createLeg, createTail, feetOf, solveLeg, solveTail } from "./tail";
 
 export type { Kit, Ram } from "./kit";
 export type { Berth } from "./pillion";
+export type { PetState } from "./pet";
 
 export interface Craft extends AircraftModel {
   /** Shows what it carries. */
@@ -55,6 +57,8 @@ export interface Craft extends AircraftModel {
   /** The second seat, which looks to the rear: 0 folded away, 1 out, and where it is on the way (a second and a half is a good time for
    * it). `taken`: somebody sits there, with the strap across. Costs nothing to call again with the same. */
   seat?(out: number, taken?: boolean): void;
+  /** The animal in its basket behind the pilot, and how it is; null: none is on board. Every picture, after `update`. (`sees` and `held` are given in the scene; `head`: there its head is told.) */
+  pet?(q: PetState | null, t: number, dt: number, head?: { x: number; y: number; z: number }): void;
   /** Where somebody on it is, while it is out. */
   berth?(out: Berth): void;
   /** How high the sand lies at a place of the scene the aircraft stands in: with it each foot stands on its own bit of sand, also on a crest. */
@@ -113,7 +117,7 @@ function assemble(kit: Kit, stock: Stock, level: number): Craft {
   stock.first = null; stock.users++;
   const seen = within(), hard = metalMaterial(metal, seen, kit.grain), { material: cloth, setLevel: weave, gleam } = clothMaterial(linen, kit.skin.sheet, level, seen), glass = glassMaterial(); gleam.value = shines(stock.sail);
 
-  const joints = new Joints(jointsFor(RIBS));
+  const joints = new Joints(jointsFor(RIBS, kit.pet && kit.ropes.length));
   const machine = new SkinnedMesh(body, hard), distant = small && new SkinnedMesh(small, hard), bodies = distant ? [machine, distant] : [machine], shade = castMaterial(seen), veil = castMaterial(seen);
   for (const m of bodies) { m.bindMode = "detached"; m.skeleton = joints; }
   // Known beforehand: working it out would mean moving every point on the processor.
@@ -194,14 +198,14 @@ function assemble(kit: Kit, stock: Stock, level: number): Craft {
   // --- Harm, and an empty seat ---
   let empty = false, lid = 0, swings = 0, sorry: readonly string[] = [];
   const { pillion } = kit;
-  let folded = 0, sat = false;
-  const dress = (): void => { const names = [...sorry, ...(empty ? ["vacant", "open", "rings"] : []), ...(!pillion ? [] : folded ? ["seat", sat ? "belt" : "loose"] : ["pack"])]; body.wear(names); small?.wear(names); };
+  let folded = 0, sat = false, petted = false; const calf = kit.pet && createPet(), first = petAt(RIBS, kit.ropes.length), near = frame(), own0 = frame();
+  const dress = (): void => { const names = [...sorry, ...(empty ? ["vacant", "open", "rings"] : []), ...(!pillion ? [] : folded ? ["seat", sat ? "belt" : "loose"] : petted ? [] : ["pack"]), ...(petted ? ["pet"] : [])]; body.wear(names); small?.wear(names); };
   function seat(out: number, taken = false): void {
     const to = Math.min(1, Math.max(0, out));
     if (to === folded && taken === sat) return;
     const other = !to !== !folded || taken !== sat;
     if (to !== folded) foldPillion(pillion!, to, (joint, f) => put(joint, f, false));
-    folded = to; sat = taken; skin.tied = to;
+    folded = to; sat = taken; skin.tied = petted ? 1 : to;
     if (other) dress();
   }
   function berth(out: Berth): void {
@@ -212,6 +216,17 @@ function assemble(kit: Kit, stock: Stock, level: number): Craft {
     out.lean = Math.atan2(f[5], f[4]);
   }
   if (pillion) { foldPillion(pillion, 0, (joint, f) => put(joint, f, false)); dress(); }
+  function pet(q: PetState | null, t: number, dt: number, head0?: { x: number; y: number; z: number }): void {
+    if (!!q !== petted) { petted = !!q; skin.tied = petted ? 1 : folded; dress(); } if (!q) return;
+    // (Whoever sits down behind the pilot has it moved out of their way.)
+    const { z: z0, behind, k, top } = kit.pet!, z = z0 + (behind - z0) * folded, y = top(z), rise = top(z + 0.3) - top(z - 0.3), f = pitch(place(near, 0, y, z), Math.atan2(-rise, 0.6)); for (let i = 0; i < 9; i++) f[i] *= k;
+    // From the scene into the space of the body.
+    const seen0 = (p: { x: number; y: number; z: number }): { x: number; y: number; z: number } => { const m = machine.matrixWorld.elements; for (let i = 0; i < 12; i++) own0[i] = m[i + Math.floor(i / 3)]; place(spare, p.x, p.y, p.z); into(own0, spare, spare); return { x: spare[9], y: spare[10], z: spare[11] }; };
+    const way = Math.atan2(machine.matrixWorld.elements[8], machine.matrixWorld.elements[10]);
+    calf!.move({ ...q, sees: q.sees && seen0(q.sees), held: q.held && { ...q.held, ...seen0(q.held), yaw: q.held.yaw + way } }, f, t, dt);
+    calf!.frames.forEach((g, i) => { if (within0 || i && q.gone) hide(first + i); else put(first + i, g, false); });
+    if (head0) { const g = calf!.frames[3]; head0.x = g[9]; head0.y = g[10]; head0.z = g[11]; inScene(head0); }
+  }
   /** Height of the sand under the body at z 0, and how much it rises to the rear. */
   const sand: [number, number] = [-1e3, 0], under = feetOf(kit.legs);
   let ground: ((x: number, z: number) => number) | null = null;
@@ -424,7 +439,7 @@ function assemble(kit: Kit, stock: Stock, level: number): Craft {
     inside(on, apart = 0) { within0 = on; skin.plumes = !on; seen.bare.value = on ? sideJoints(RIBS) : 0; seen.apart.value = on ? apart : 0; seen.wings.value.set(...skin.wings); seen.behind.value.set(...(kit.behind ?? [0, 99])); if (canopy) canopy.visible = !on; },
     setLevel(l) { weave(l); full = l > 2; if (full) off = false; },
     textures: [metal.map, metal.form, linen.map, linen.form],
-    ...(pillion ? { seat, berth } : {}), ...(darts ? { setDarts } : {}), ...(lamp ? { setLamp } : {}), broken, sail,
+    ...(pillion ? { seat, berth } : {}), ...(calf ? { pet } : {}), ...(darts ? { setDarts } : {}), ...(lamp ? { setLamp } : {}), broken, sail,
     dispose() {
       sails.geometry.dispose(); canopy?.geometry.dispose();
       if (--stock.users <= 0) { if (alive.get(kit) === stock) alive.delete(kit); discard(stock); }

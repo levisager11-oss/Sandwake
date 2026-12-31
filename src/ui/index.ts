@@ -34,7 +34,7 @@ export interface Ui {
   /** The tuning sheet is about to show what is set. */
   onOpen: () => void;
   /** Asked to measure the device. `say` shows how far it is. Resolves to what came out. */
-  onMeasure: (say: (text: string) => void) => Promise<string>;
+  onMeasure: (say: (text: string) => void, /** Only what is new. */ brief: boolean) => Promise<string>;
   /** Only in builds for testing: at once onto the table of a haven one can go into. */
   onGuest(kind: Kind | "sea"): void;
   /** The player has chosen a level of quality (-1: the game may choose). */
@@ -203,21 +203,21 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   // store, where whoever builds the game can read them. Nothing else is written there.
   let measured = "";
   if (TESTING) {
-    const gauge = el("button", "tag gauger", T.measure), board = el("div", "gauge"), line = el("p", ""), more = el("p", "small"), again = el("button", "tag strong", T.copy);
-    again.hidden = true; board.append(line, more, again); corner.append(gauge);
+    const gauge = el("button", "tag gauger", T.measure), news = el("button", "tag gauger", T.measureNew), board = el("div", "gauge"), line = el("p", ""), more = el("p", "small"), again = el("button", "tag strong", T.copy);
+    again.hidden = true; board.append(line, more, again); corner.append(gauge, news);
     const guest = el("button", "tag guest", T.toHaven), all = el("div", "kinds"); all.hidden = true; corner.append(guest, all); guest.addEventListener("click", () => { guest.blur(); all.hidden = !all.hidden; });
     // (One of every kind that has an inside, and the stair to the last sea, without the six tiles.)
     for (const kind of [...BUILT, "sea"] as const) { const b = el("button", "tag", T.kinds.split("|")[kind === "sea" ? 6 : (Object.keys(PIECES) as Kind[]).indexOf(kind)]); all.append(b); b.addEventListener("click", () => { b.blur(); all.hidden = true; show(false); ui.onGuest(kind); }); }
-    gauge.addEventListener("click", () => {
+    for (const [button, brief] of [[gauge, false], [news, true]] as const) button.addEventListener("click", () => {
       root.append(board); root.classList.add("gauging"); more.textContent = T.gaugeRest;
       // A phone that is not touched goes dark: it may be asked not to.
       const awake = (navigator as Navigator & { wakeLock?: { request(type: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock?.request("screen").catch(() => null);
       const kept = store();
-      void ui.onMeasure((text) => { line.textContent = T.gauging + " " + text; }).then(async (text) => {
+      void ui.onMeasure((text) => { line.textContent = T.gauging + " " + text; }, brief).then(async (text) => {
         measured = text;
         line.textContent = T.gaugeSending; more.textContent = "";
         const db = await Promise.race([kept, new Promise<null>((r) => setTimeout(() => r(null), 20000))]);
-        await db?.doc("measures/" + Date.now()).set({ at: new Date().toISOString(), screen: innerWidth + "x" + innerHeight + "@" + devicePixelRatio, build: String(import.meta.env.VITE_BUILD ?? ""), measured: text });
+        await db?.doc("measures/" + Date.now()).set({ at: new Date().toISOString(), screen: innerWidth + "x" + innerHeight + "@" + devicePixelRatio, build: String(import.meta.env.VITE_BUILD ?? ""), measured: (brief ? "only what is new\n" : "") + text });
         line.textContent = db ? T.gaugeDone : T.gaugeCopy; again.hidden = !!db;
       }).catch((e: unknown) => { line.textContent = T.gaugeCopy + " (" + String(e).slice(0, 80) + ")"; again.hidden = false; }).finally(() => { void awake?.then((lock) => lock?.release()); });
     });
@@ -237,7 +237,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   });
 
   // --- Each picture ----------------------------------------------------------------------------
-  let lesson = s.learned ? 4 : 0, held = 0, shownSource = "", shownSpeed = -1, shownHigh = -1, shownLeft = -1, counted = 0, tick = 0, burning = false;
+  let lesson = s.learned ? 4 : 0, held = 0, shownSource = "", shownSpeed = -1, shownHigh = -1, shownLeft = -1, counted = 0, tick = 0, burning = false, stood = 0;
   function frame(f: Flight, input: Input, dt: number, text: string, advice = ""): void {
     if (input.source !== shownSource) {
       shownSource = input.source;
@@ -265,8 +265,10 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
     const c = input.controls;
     const doing = ui.looks || input.walking ? false : lesson === 0 ? c.beat > 0 : lesson === 1 ? !c.beat && !c.fold : lesson === 2 ? c.fold > 0 : lesson === 3 ? !c.fold : false;
     held = doing ? held + dt : lesson === 1 ? held : 0;
-    if (lesson < 4 && held > [1.3, 1.6, 1.1, 1.5][lesson]) { lesson++; held = 0; if (lesson === 4) { s.learned = true; ui.onChange(); } }
-    const line = f.seized ? T.seized : lesson >= 4 || advice || input.walking || ui.looks ? advice : [T.hintBeat, T.hintGlide, shownSource === "touch" ? T.hintFoldTouch : T.hintFold, T.hintOpen][lesson];
+    if (lesson < 4 && held > [1.3, 1.6, 1.1, 1.5][lesson]) { lesson++; held = stood = 0; if (lesson === 4) { s.learned = true; ui.onChange(); } }
+    // (Whoever has read it and does not do it need not have it before their eyes all the way: it goes, and comes again after a minute.)
+    const own = lesson < 4 && !advice && !input.walking && !ui.looks; if (own) stood += dt;
+    const line = f.seized ? T.seized : !own ? advice : stood % 60 > 12 ? "" : [T.hintBeat, T.hintGlide, shownSource === "touch" ? T.hintFoldTouch : T.hintFold, T.hintOpen][lesson];
     if (hint.dataset.line !== line) { hint.dataset.line = line; hint.classList.toggle("on", !!line); if (line) hint.textContent = line; }
 
     const a = input.stick, w = input.walking ? null : input.touch.wing;

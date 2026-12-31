@@ -119,6 +119,8 @@ describe("what one does in there", () => {
     for (const c of CRAFTS) {
       const whale = lonely({ seat }), { visit } = whale, h = with_(whaleHouse(whale), c), w = newWalker(WAKES[seat].x, WAKES[seat].z, WAKES[seat].yaw, { ground: h.floor.bind(h) as never }); let t = 0;
       for (const k of [0, 1, 2]) { const s = goes(h, w, (q) => { const g = gripFrom(q, visit, seat, h.berth!, [], () => false); return !!g && "hold" in g && g.hold === k; }); expect(s, `${c}: nobody gets to ${k}`).toBeGreaterThanOrEqual(0); t += s + FREES; visit.much[k] = 1; expect(h.spots.works(w.x, w.y, w.z, w.yaw)).toBe(gripFrom(w, visit, seat, h.berth!, [], () => true) !== null); }
+      // (Whoever sits in it reaches nothing any more: no word flashes up as they climb in.)
+      { const v = visit.much; visit.much = [0, 0, 0]; goes(h, w, (q) => gripFrom(q, visit, seat, h.berth!, [], () => false) !== null); expect(h.spots.works(w.x, w.y, w.z, w.yaw)).toBe(true); visit.seated = true; expect(h.spots.works(w.x, w.y, w.z, w.yaw)).toBe(false); visit.seated = false; visit.much = v; }
       const s = goes(h, w, (q) => mayBoard(q, visit, h.berth!)); expect(s, c).toBeGreaterThanOrEqual(0); t += s; expect(t, c + ": it takes too long").toBeLessThan(50); expect(mayBoard({ ...w, yaw: 0 }, newVisit(), h.berth!)).toBe(false);
       for (const thing of [PART, LOAD]) expect(goes(h, w, (q) => { const g = gripFrom(q, visit, seat, h.berth!, [], (x) => x === thing); return !!g; }), `${c}: nobody gets to the ${thing}`).toBeGreaterThanOrEqual(0);
       // What holds it lies outside of its hull, on the floor and off the walls; and so are the eyes that look at it from behind.
@@ -221,6 +223,15 @@ describe("being swallowed", () => {
     expect(stay.offer!.says).toBe("climbIn"); stay.offer!.act(); for (let i = 0; i < 130; i++) await g.picture(); expect(visit.seated).toBe(true); expect(g.body.vacant).toHaveBeenLastCalledWith(false); expect(stay.clasp).toBe(null); expect(stay.offer!.says).toBe("climbOut"); const { x, z } = w; g.input.legs.y = 1; for (let i = 0; i < 20; i++) await g.picture(); g.input.legs.y = 0; expect([w.x, w.z]).toEqual([x, z]); { const { eye } = behindIt(berth!), c = g.stage.camera.position; expect(Math.hypot(c.x - eye[0], c.y - eye[1], c.z - eye[2])).toBeLessThan(0.1); }
     // (It would come up by itself in a while; whoever beats has it sooner.)
     hands.beat = 1; let n = 0; for (; n < 60 * 40 && !g.thrown.mock.calls.length; n++) await g.picture(); hands.beat = 0; expect(visit.over).toBe("thrown"); expect(n).toBeLessThan(60 * 38); expect(g.thrown).toHaveBeenCalledTimes(1); expect(g.body.group.parent).toBe(g.desert); expect(g.body.vacant).toHaveBeenLastCalledWith(false);
+  });
+  it("whoever stands before something they can take, their aircraft free beside them, takes it: the same key would let them climb in", async () => {
+    const g = await game(), { stay } = g; await inside(g); const { visit } = WHALE.visit, { berth } = stay.house!, w = stay.walker!; visit.much = [1, 1, 1];
+    // (Between the two, near enough to climb in.)
+    let met = 0; for (const thing of [PART, LOAD]) for (let a = 0; a < 6.28; a += 0.2) for (const r of [0.9, 1.05, 1.15, 1.23]) {
+      const [x, , z] = THINGS[thing].at; Object.assign(w, { x: x + Math.sin(a) * r, z: z - Math.cos(a) * r, yaw: a + Math.PI, vx: 0, vz: 0 }); if (!mayBoard(w, visit, berth!)) continue; await g.picture(); if (!stay.clasp || !mayBoard(w, visit, berth!)) continue;
+      met++; expect(stay.offer).toBe(null); w.yaw = a; await g.picture(); if (!stay.clasp && mayBoard(w, visit, berth!)) expect(stay.offer!.says).toBe("climbIn");
+    }
+    expect(met).toBeGreaterThan(0);
   });
   it("whoever is still in there when all is dark goes no farther, and it stays dark until somebody else says so", async () => { const g = await game(), { stay } = g; await inside(g); WHALE.visit.visit.t = LASTS - 0.2; for (let i = 0; i < 40; i++) await g.picture(); expect(WHALE.visit.visit.over).toBe("late"); expect(g.thrown).toHaveBeenCalledTimes(1); expect(stay.on).toBe(false); expect(g.covered).toBe(1); expect(g.body.group.parent).toBe(g.desert); });
   it("whoever is swallowed before it was made ready waits in the dark, and if nothing of it ever comes they are let go", async () => {

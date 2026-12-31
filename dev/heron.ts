@@ -5,6 +5,7 @@
 // ?torn=1 breaks it at all five places (0.3: half mended, 0: mended), ?empty=1 opens the glass and takes the pilot out.
 // A shot with `second` has the second seat out: second: { out: 1, taken: true }; with `yaw` and `pitch` (degrees) it is seen from the eyes of
 // somebody who sits there and turns the head so far to their right and up; with `sore: 2` they look at that place, which is torn then.
+// A shot with `pet` has the animal on board, as it says: pet: { mood: 0.5, warns: false, kicks: 0, side: 1 }.
 // A shot with `seat` is taken from its cabin, whose instruments then show what stands in it: seat: { speed: 45, high: 30 }
 // (once `await window.cabin()` has built that).
 // From the address: ?pose={"fold":0.4}&cam={"az":20,"el":12,"dist":16}&mode=full&w=1280&h=720
@@ -21,10 +22,10 @@ import type { CargoKind } from "../src/run/journey";
 import { CABINS } from "../src/render/cabin";
 import { lettersReady } from "../src/render/cabin/faces";
 import { makeCabin, type Cabin, type Readings } from "../src/render/cabin/kit";
-import { bringCraft, createCraft, timeCraft, type Berth, type Craft, type Model as Kind, type SailId } from "../src/render/craft";
+import { bringCraft, createCraft, timeCraft, type Berth, type Craft, type Model as Kind, type PetState, type SailId } from "../src/render/craft";
 
 export interface Cam { az?: number; el?: number; dist?: number; fov?: number; at?: [number, number, number]; sun?: [number, number]; roll?: number }
-export interface Shot { pose?: Partial<WingSide> & Partial<Pose>; cam?: Cam; mode?: "full" | "shape" | "clay"; t?: number; speed?: number; ground?: number; live?: Ride; lead?: number; seat?: Partial<Omit<Readings, "pull">> & { pull?: [number, number, number]; lookX?: number; lookY?: number; /** Leaning out over the edge, -1 to 1. */ leans?: number; fov?: number }; second?: { out?: number; taken?: boolean; yaw?: number; pitch?: number; fov?: number; sore?: number } }
+export interface Shot { /** The animal in its basket, two seconds long like this. */ pet?: PetState; pose?: Partial<WingSide> & Partial<Pose>; cam?: Cam; mode?: "full" | "shape" | "clay"; t?: number; speed?: number; ground?: number; live?: Ride; lead?: number; seat?: Partial<Omit<Readings, "pull">> & { pull?: [number, number, number]; lookX?: number; lookY?: number; /** Leaning out over the edge, -1 to 1. */ leans?: number; fov?: number }; second?: { out?: number; taken?: boolean; yaw?: number; pitch?: number; fov?: number; sore?: number } }
 
 const canvas = document.getElementById("view") as HTMLCanvasElement;
 const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -155,6 +156,7 @@ function one(shot: Shot, x: number, y: number, w: number, h: number): void {
   if (shot.second?.sore !== undefined) heron.harm(shot.second.sore, 1);
   heron.group.position.set(0, 0, 0); heron.group.rotation.set(0, 0, 0);
   if (shot.live) live(shot.live, shot.lead ?? 0); else for (let i = 0; i < 90; i++) heron.update(held, shot.speed ?? 38, shot.t ?? 1.3, 1 / 60);
+  heron.group.updateMatrixWorld(); if (shot.pet) for (let i = 0; i < 120; i++) heron.pet?.({ ...shot.pet, kicks: i > 112 ? shot.pet.kicks : 0 }, (shot.t ?? 1.3) + i / 60, 1 / 60); else heron.pet?.(null, 0, 0);
   if (shot.second && (shot.second.yaw !== undefined || shot.second.sore !== undefined)) behind(shot.second, w / h);
   sky.visible = ground.visible = mode !== "shape";
   scene.overrideMaterial = null;

@@ -52,6 +52,8 @@ export interface Ship {
 const BELOW = 1.2;
 /** From how far off, and from how far below, one can be helped down onto it (m): no aircraft is helped from farther off anywhere (see `helping`). */
 const NEAR = 380, UNDER = -30;
+/** So fast against the ship (m/s), and so high over its deck (m), beating wings mean that one flies past. */
+const PASSES = 20, PASSES_OVER = 5;
 /** How quickly the way of whoever is helped is bent towards the deck (1/s). */
 const LEADS = 1.6;
 /** How much of what the wings do not carry while they are too slow the help holds up before the rim. */
@@ -64,6 +66,8 @@ const OVER = 40;
 const AWAY = 0.45;
 /** One is led to the middle of the deck, which is kept free, so far ahead or astern of the very middle at the most; and over what stands before and behind it one comes in higher by so much (m). */
 const LEADS_TO = 0.5, OVER_WARES = 2;
+/** Whoever is no faster than this against the ship (m/s) is about to set their feet on its deck: a wingtip that touches a crate or a rail then costs nothing, and does not throw anybody up again. */
+const STEPS = 6;
 /** From so far off all that sticks out from the deck is asked for: the wings above all (m). */
 const REACH = 92;
 
@@ -116,7 +120,10 @@ export function createShip(line: Passage, began: number): Ship {
       to(f.t); const dx = f.x - at.x, dz = f.z - at.z; if (Math.hypot(dx, dz) > NEAR || f.y - f.spec.stand - at.y < UNDER) return -1;
       // The middle of the deck is free for whoever comes: the place one is led to is that part of its middle line which is nearest, as wide as the deck. Before it and behind it things stand about: over those one comes in higher.
       const sn = Math.sin(at.way), cs = Math.cos(at.way), r = DECK.wide / 2, ahead = dx * sn - dz * cs, along = clamp(ahead, -LEADS_TO, LEADS_TO), { aside } = ship, x = sn * along + cs * aside, z = -cs * along + sn * aside, high = OVER_WARES * smooth(FREE - 2, FREE + 3.5, Math.abs(ahead)) * smooth(DECK.wide / 2 + 9, DECK.wide / 2 + 2, Math.abs(dx * cs + dz * sn));
-      aboard(f); const k = help(g, { x, z, top: planeAt(at, x, z) + high, r }, hands, dt);
+      aboard(f);
+      // Whoever goes on beating, quick and well over it, wants to get past: they are not held. (Too low or too slow for the deck, one beats on the way down as well.)
+      if (hands.beat > 0.6 && !f.onSand && Math.hypot(g.vx, g.vz) > PASSES && g.y - g.spec.stand - planeAt(at, x, z) > PASSES_OVER) { f.held = 0; return 0; }
+      const k = help(g, { x, z, top: planeAt(at, x, z) + high, r }, hands, dt);
       if (k > 0) {
         const px = x - g.x, pz = z - g.z, far = Math.hypot(px, pz) || 1, out = k * smooth(0.3 * r, 1.4 * r, far);
         // A nose that points at a ship is not yet a way that leads to it: the ship goes on meanwhile, and the wind drives one aside. So the way is bent there bit by bit.
@@ -125,7 +132,7 @@ export function createShip(line: Passage, began: number): Ship {
         const least = 5 * smooth(0.9 * r, 1.4 * r, far); if (on < least) { const q = (least - on) * (1 - Math.exp(-2.5 * out * dt)); g.vx += px / far * q; g.vz += pz / far * q; }
         hands.x = clamp(hands.x - 1.2 * out * Math.atan2(off, Math.max(6, on)), -1, 1);
         // Slow beside a ship is often slower than wings can carry, most of all from ahead: its braking beats hold it up until the deck is under it.
-        g.vy += HOLDS * GRAVITY * Math.max(f.stalled, 1 - (f.speed / f.spec.stall) ** 2) * out * dt;
+        g.vy += HOLDS * GRAVITY * Math.max(f.stalled, 1 - (f.speed / f.spec.stall) ** 2) * out * (1 - f.hang) * dt; // (one that stands still in the air is held by its own wings)
       }
       // (Whoever is not helped stays, to the last digit, where they are.)
       if (k > 0 || f.onSand) back(f); else { f.departs = g.departs; f.idle = g.idle; f.held = g.held; }
@@ -145,7 +152,7 @@ export function createShip(line: Passage, began: number): Ship {
     bump(f, touch) {
       to(f.t); if (f.crashed || Math.hypot(f.x - at.x, f.z - at.z) > REACH || Math.abs(f.y - at.y) > 60) return;
       // (Whoever stands there stands there, whatever may lie under a wing. And a wing that comes up to meet one strikes harder than one that gives way.)
-      aboard(f); bare = f.onSand && f.rest > 0; const { x, y, z } = g; hull(x, y, z, felt0); const by = felt0.d < f.spec.span ? rises : 0; g.vy -= by; const { vx, vy, vz } = g; touchRock(g, hull, felt); bare = false;
+      aboard(f); bare = f.onSand && f.rest > 0; const { x, y, z } = g; hull(x, y, z, felt0); const by = felt0.d < f.spec.span ? rises : 0; g.vy -= by; const { vx, vy, vz } = g; touchRock(g, hull, felt, Math.hypot(vx, vy, vz) < STEPS ? STEPS : undefined); bare = false;
       if (g.x === x && g.y === y && g.z === z && g.vx === vx && g.vy === vy && g.vz === vz) return; g.vy += by; back(f);
       touch.harm = Math.max(touch.harm, felt.harm); if (f.crashed) f.vx = f.vy = f.vz = 0;
     },

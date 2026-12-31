@@ -115,7 +115,7 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
   /** On the way to where the leg begins. */
   let going = "";
   function join(): void {
-    const s = crew.shared, leg = s.leg!, to = havenAt(leg.to), from = leg.from && havenAt(leg.from), seat = Math.max(0, crew.people.get(crew.me)?.seat ?? 0), row = s.crew.indexOf(crew.me), f = o.flight();
+    const s = crew.shared, leg = s.leg!, to = havenAt(leg.to), from = leg.from && havenAt(leg.from), seat = Math.max(0, crew.people.get(crew.me)?.seat ?? 0), row = s.crew.indexOf(crew.me), f = o.flight(), flew = key === s.seed + "/" + (leg.n - 1);
     if (!to && s.stage !== "roams") return;
     const mine = going = s.seed + "/" + leg.n, there = (): void => {
       if (going !== mine) return;
@@ -126,17 +126,29 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
       }
       if (!whole) course.improve({ type: "repair" });
       key = mine; going = ""; on = true; lost = fixed = wrecked = false; carrier = brought = steers = ""; swapped = false; lit = boarded = 0; voted = -1; whole = true; offers = []; it.joins = false;
-      course.join({ n: leg.n, seed: s.seed, to: to!, from, gap: leg.gap, haste: leg.haste, great: !!leg.great, x: leg.x, z: leg.z, many: s.many, ...(from && leg.danger ? { way: wayOf(to!, leg.pick, [leg.to[0], leg.to[1], leg.danger, leg.ask], s.seed, leg.n, from, f.spec.takes) } : {}) }, leg.n === 1 || !from);
-      if (leg.great && from) haul.begin(leg.great, from, to!, leg.heading); else haul.end();
+      flown(leg.n === 1 || !from);
       o.onLeg?.(leg.n);
     };
     const { heading } = leg, side = row - (s.many - 1) / 2;
-    // The first time side by side in the air. Later whoever stands there already stays; the others find their aircraft at a berth of their own.
+    // The first time side by side in the air. Later whoever stands there already stays; the others find their aircraft at a berth of their own. (Whoever has only looked on stands where the friend does whose eyes they had.)
     if (!from) o.put({ x: leg.x + Math.cos(heading) * side * APART, z: leg.z + Math.sin(heading) * side * APART, up: 60, heading, stands: null }, there);
-    else if (!whole || !f.onSand || f.crashed || Math.hypot(f.x - from.table.x, f.z - from.table.z) > from.table.r) { const a = heading + Math.PI * (0.25 + 0.5 * seat); o.put({ x: from.table.x + Math.sin(a) * BERTH, z: from.table.z - Math.cos(a) * BERTH, up: 0, heading, stands: from }, there); }
+    else if (!whole || !flew || !f.onSand || f.crashed || Math.hypot(f.x - from.table.x, f.z - from.table.z) > from.table.r) { const a = heading + Math.PI * (0.25 + 0.5 * seat); o.put({ x: from.table.x + Math.sin(a) * BERTH, z: from.table.z - Math.cos(a) * BERTH, up: 0, heading, stands: from }, there); }
     else there();
   }
-  function* others(): Generator<Flight> { for (const p of crew.people.values()) if (p.friend?.there && !p.friend.f.crashed && !p.facts.eaten && p.facts.doing !== "rides" && p.facts.doing !== "lost" && p.facts.doing !== "down" && p.id !== steers) yield p.friend.f; }
+  /** The leg as the group flies it, for one's own course. */
+  function flown(anew: boolean): void {
+    const s = crew.shared, leg = s.leg!, to = havenAt(leg.to)!, from = leg.from && havenAt(leg.from);
+    course.join({ n: leg.n, seed: s.seed, to, from, gap: leg.gap, haste: leg.haste, great: !!leg.great, x: leg.x, z: leg.z, many: s.many, ...(from && leg.danger ? { way: wayOf(to, leg.pick, [leg.to[0], leg.to[1], leg.danger, leg.ask], s.seed, leg.n, from, o.flight().spec.takes) } : {}) }, anew);
+    if (leg.great && from) haul.begin(leg.great, from, to, leg.heading); else haul.end();
+  }
+  /** Come too late for this leg, or away for too long: one looks on. Its haven, its storm, its raiders and its great load are before one all the same, though nothing of it is one's own. */
+  const looksOn = (): boolean => { const { leg, stage } = crew.shared; return !on && !going && !!leg && (stage === "flies" || stage === "haven") && (it.joins || it.strays); };
+  function onlook(): void {
+    const { leg, seed } = crew.shared, { run, way } = course, to = havenAt(leg!.to); if (!to || run.end === "left" && run.leg === leg!.n && way?.to.x === to.x && way.to.z === to.z && course.dice === seed) return;
+    flown(false); course.giveUp();
+  }
+  // (Whoever has not set out is nowhere: at the title, or behind the eyes of a friend, where they would press that friend aside.)
+  function* others(): Generator<Flight> { for (const p of crew.people.values()) if (p.friend?.there && !p.friend.f.crashed && !p.facts.eaten && p.facts.doing !== "meets" && p.facts.doing !== "rides" && p.facts.doing !== "lost" && p.facts.doing !== "down" && p.id !== steers) yield p.friend.f; }
   /** Somebody flies the aircraft of whoever this is. */
   const held = (id: string): string => { for (const p of crew.people.values()) if (!p.me && p.facts.of === id && (p.facts.doing === "flies" || p.facts.doing === "lands") && p.facts.leg === crew.shared.leg?.n) return p.id; return ""; };
   const others0 = (id: string): boolean => { for (const p of crew.people.values()) if (!p.me && p.facts.doing === "rides" && p.facts.of === id && p.facts.leg === crew.shared.leg?.n) return true; return false; };
@@ -176,7 +188,7 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
     fall: down, light() { if (wrecked && !carrier && !lit) lit = Math.max(0.1, crew.time(at0)); },
     seat({ x, z }) {
       let best: string | null = null, least = REACH;
-      if ((wrecked || crew.shared.stage === "roams") && !carrier) for (const p of crew.people.values()) { const f = p.friend?.f; if (!f || p.facts.doing !== "lands" || p.facts.leg !== crew.shared.leg?.n || p.facts.guest || others0(p.id)) continue; const d = Math.hypot(f.x - x, f.z - z); if (d < least) { least = d; best = p.id; } }
+      if ((wrecked || crew.shared.stage === "roams") && !carrier) for (const p of crew.people.values()) { const f = p.friend?.f; if (!f || p.facts.doing !== "lands" || p.facts.leg !== crew.shared.leg?.n || p.facts.guest || p.facts.eaten || others0(p.id)) continue; const d = Math.hypot(f.x - x, f.z - z); if (d < least) { least = d; best = p.id; } }
       return best;
     },
     ride(who) { if (!wrecked && crew.shared.stage !== "roams") return; carrier = who; boarded ||= crew.time(at0); }, alight() { carrier = ""; swapped = false; },
@@ -199,11 +211,11 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
       on = !!leg && (s.stage === "flies" || s.stage === "haven" || s.stage === "roams") && key === s.seed + "/" + leg.n;
       // (Gusts, vents and the bulging front of the storm go by the clock of the flight: it is the same for all.)
       if (s.stage !== "meets") { const off = t - f.t; f.t += Math.abs(off) > 0.5 ? off : off * 0.05; }
-      if (!on || s.stage === "roams") hunts.frame(now, false, "");
       // (Whoever was away for so long that the others are on another leg is with them again from the next haven on.)
       it.strays = !on && !going && !!leg && s.stage !== "meets" && s.stage !== "over" && key.startsWith(s.seed + "/");
+      const looking = looksOn(); if (looking) onlook(); if (!on || s.stage === "roams") hunts.frame(now, looking, "");
       if (!on) { doing = "meets"; crew.set({ ...fresh(), fixed: it.joins || it.strays }); return; }
-      if (past > AWAY && !carrier && !wrecked && !lost && !course.run.end && !f.onSand) o.missed?.(past);
+      if (past > AWAY && !carrier && !wrecked && !lost && !course.run.end && !f.onSand && !crew.people.get(crew.me)?.facts.eaten) o.missed?.(past); // (in the belly of the whale nothing flies on)
       if (s.stage === "roams") { wander(f, leg!.n, t); return; }
       const { run } = course; run.waits = carrier || wrecked || it.passenger ? null : waiting(f);
       // (Down one is only once the game has shown it, see `fall`; the storm, once it has had one for long enough, takes one for good.)
@@ -234,10 +246,10 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
       hunts.frame(now, true, carrier);
     },
     step(now, dt) {
-      const s = crew.shared; if (!on || !s.leg) return; // (whoever looks on or sits behind somebody has the great load going on as well)
+      const s = crew.shared; if (!s.leg || !on && !looksOn()) return; // (whoever looks on or sits behind somebody has the great load going on as well)
       course.blow(stormOf(s, crew.time(now)), Math.max(0, crew.time(now) - s.leg.began));
       const f = o.flight(), { goal, from } = course.run, near = from && Math.hypot(from.x - f.x, from.z - f.z) < from.r ? from : goal;
-      const flies = !carrier && !wrecked && !lost;
+      const flies = on && !carrier && !wrecked && !lost;
       if (flies) { keepApart(f, others(), dt, near); wingStep(course.run.wing, f, others(), dt); }
       if (dt > 0) haul.step(course.run, flies, crew.time(now), dt);
     },

@@ -1,13 +1,15 @@
 // The way with one claw is the game as it was before there were dangers: number for number as ways-before.ts wrote it down on the day before.
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dayOf } from "../src/run/day";
-import { plainWays } from "../src/run/journey";
+import { back, plainWays } from "../src/run/journey";
 import before from "./ways-before.json";
 import { flown, line, rest, shared, sum, walks } from "./ways-before";
 
 const kept = before as { sums: string[]; lines: string[]; journeys: { kind: "heron"; seed: number; legs: string[] }[]; days: { id: string; legs: string[] }[]; groups: { seed: number; legs: string[] }[] };
 
 describe("the safe way is the game as it was", () => {
+  // (But for one thing: today it also keeps a little away from where the storm comes from, and so sometimes leads to another haven. Without that all is as it was.)
+  const counts = back.counts; beforeAll(() => { back.counts = 0; }); afterAll(() => { back.counts = counts; });
   it("two hundred journeys of twelve legs find the same ways, storm, raiders, cargo and pay", () => {
     let row: string[] = []; const lines: string[] = [];
     for (const { seed, leg, j, list } of walks(plainWays)) {

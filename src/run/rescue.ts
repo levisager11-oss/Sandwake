@@ -2,6 +2,8 @@
 // the carrier wreck, beside a crashed courier, on the rim of a gorge. So whoever goes there finds what they would have flown past.
 //
 // All of it follows from the journey's seed, the leg and the land itself: every game of a group comes to the same, whoever has been there before.
+import type { Vec3 } from "../core/types";
+import { windAt } from "../world/air";
 import { bayAt } from "../world/bays";
 import { isCave } from "../world/caves";
 import { out } from "../world/couriers";
@@ -30,6 +32,8 @@ const WIDER = [200, 2000] as const;
 export const ROOM = 16, NEAR = 30, FAR = 78;
 /** Out from there it has to be free so far (m) in at least so many of eight directions: that is how one comes in and gets away. */
 const OUT = [30, 55, 85, 120, 170] as const, WAYS = 5;
+/** Where the air climbs faster than this nobody sets down (m/s); so far behind a cliff's edge over the sea they wait therefore, instead of right at it (m). */
+const LIFTS = 2, BEHIND = 62, air: Vec3 = { x: 0, y: 0, z: 0 };
 const TAU = 2 * Math.PI, near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null }, EIGHT = Array.from({ length: 8 }, (_, k) => [Math.sin(k * TAU / 8), -Math.cos(k * TAU / 8)] as const);
 
 /** The ground as it lies there for everybody: the sand, and what is blown up against rock. (Not what is only known to whoever has been near.) */
@@ -53,7 +57,9 @@ function rough(x: number, z: number, about: readonly Place[]): number {
   if (beside(x, y + 4, z, 30) || ventsNear(x, z, 190).length) return Infinity;
   for (const [s, c] of EIGHT) if (gives(x + s * 24, z + c * 24, sand(x + s * 24, z + c * 24))) return Infinity;
   let free = 0; for (const [s, c] of EIGHT) if (OUT.every((d) => { const px = x + s * d, pz = z + c * d, py = sand(px, pz); return py - y < 1.5 + 0.07 * d && !beside(px, Math.max(py, y) + 5 + 0.10 * d, pz, 18); })) free++;
-  return free < WAYS ? Infinity : 60 * most + 1.5 * (8 - free);
+  if (free < WAYS) return Infinity;
+  // (Behind the edge of a cliff the wind from the sea climbs as fast as wings sink: there one does not get down at all.)
+  const lifts = Math.max(windAt(x, y + 4, z, 0, air).y, windAt(x, y + 20, z, 0, air).y); return lifts > LIFTS ? Infinity : 60 * most + 1.5 * (8 - free) + 4 * Math.max(0, lifts - 1);
 }
 /** Whether somebody can run from one place to the other: nothing in between is too steep for sand to bear, and nothing is water. (Seen from above the foot of a wall is near its rim.) */
 function reaches(a: At, b: At): boolean {
@@ -156,7 +162,7 @@ function* seek(seed: number, leg: number, w: Line, danger: Danger, [least, most]
   function* byHidden(): Generator<undefined, Camp | null> { for (const { p } of hidden) for (const q of bySomething(p, dice)) { yield; const c = yield* good(q, KINDS[p.kind]!); if (c) return c; } return null; }
   // The rim of a gorge; on a crazy way as near to it as one can sit, else some steps back.
   function* byRim(): Generator<undefined, Camp | null> {
-    for (let k = 0; k < 90; k++) { yield; const p = at(w, first + (last - first) * luck(), (luck() < 0.5 ? -1 : 1) * (least + (most - least) * luck())), e = edge(p.x, p.z); if (!e) continue; const back = e.far - (danger > 1 ? 9 : 16), c = yield* good({ x: p.x + e.s * back, z: p.z + e.c * back }, "rim"); if (c) return c; }
+    for (let k = 0; k < 90; k++) { yield; const p = at(w, first + (last - first) * luck(), (luck() < 0.5 ? -1 : 1) * (least + (most - least) * luck())), e = edge(p.x, p.z); if (!e) continue; const back = e.far - (cut === "coast" ? BEHIND : danger > 1 ? 9 : 16), c = yield* good({ x: p.x + e.s * back, z: p.z + e.c * back }, "rim"); if (c) return c; }
     return null;
   }
   // The open sand; on a crazy way where rock stands close by.

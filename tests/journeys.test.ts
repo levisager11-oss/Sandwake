@@ -66,7 +66,7 @@ function games(many: number, net: Parameters<typeof createLossy>[0] = {}) {
         if (!g.open) return;
         const t = clock(i); g.crew.step(t); g.convoy.frame(t);
         for (let s = 0; s < 2; s++) {
-          const { course } = g; if (g.convoy.on) g.convoy.step(t, 1 / 120); const own = it0.instead.get(i)?.(g);
+          const { course } = g; if (g.convoy.on || g.convoy.joins) g.convoy.step(t, 1 / 120); const own = it0.instead.get(i)?.(g);
           if (g.convoy.doing === "down" && !course.run.end) { g.caught = course.stand({ x: g.f.x, y: g.f.y, z: g.f.z }, g.caught, false, 1 / 120); continue; }
           if (g.convoy.carrier) { const p = g.crew.people.get(g.convoy.carrier)?.friend?.f; if (p) Object.assign(g.f, { x: p.x, y: p.y, z: p.z, onSand: p.onSand }); continue; }
           // (The game takes a moment to show a crash; then one is on foot.)
@@ -182,6 +182,18 @@ describe("whole journeys together", () => {
     g.run(420, () => c.crew.shared.stage === "haven"); g.run(0.6); same(g); for (const q of [a, b]) expect(q.convoy.doing).toBe("arrived"); expect(c.crew.shared.log).toEqual([{ what: "rescue", who: "p1", by: "p0", leg: 1 }]); expect(c.crew.shared.lost).toEqual([]);
     // On the next leg each has an aircraft of their own again, whole.
     g.run(40, () => a.course.run.leg === 2 && b.course.run.leg === 2); g.run(2); for (const q of [a, b]) { expect(q.convoy.carrier).toBe(""); expect(q.convoy.steers).toBe(""); expect(q.course.run.hull).toBe(1); expect(["lands", "flies"]).toContain(q.convoy.doing); }
+  }, 120000);
+
+  it("whoever comes later looks on until the next haven: this leg's goal, storm and raiders are before them, they press nobody aside whose eyes they borrow, and then they have an aircraft of their own", () => {
+    const g = games(2, { delay: 90, jitter: 40, loss: 0.05 }), [a, b] = g.all; g.run(2); a.convoy.begin({ ...g.start, heading: 1 }); g.run(14); const c = g.add(); c.convoy.joins = true; g.run(2); expect(c.convoy.on).toBe(false); expect(a.crew.shared.crew).toEqual(["p0", "p1"]);
+    // (As the app does it: one's own flight is that of whoever one watches, in every picture.)
+    g.instead.set(2, () => { const p = c.crew.people.get("p0")?.friend; if (p && !c.convoy.on) { const { spec } = c.f; Object.assign(c.f, p.f, { spec, events: [] }); } return { x: 0, y: 0, beat: 0, fold: 0 }; });
+    let least = 1e9; for (let k = 0; k < 20; k++) { g.run(0.5); const p = c.crew.people.get("p0")!.friend!.f; least = Math.min(least, Math.hypot(p.x - c.f.x, p.z - c.f.z)); }
+    expect(least).toBeLessThan(3); expect(c.course.run.goal).toBe(a.course.run.goal); expect(c.course.run.leg).toBe(1); expect(c.course.run.end).toBe("left"); expect(Math.abs(lead(c.course.run.storm, 0, 0) - lead(a.course.run.storm, 0, 0))).toBeLessThan(8); expect(c.course.raid?.raiders.length ?? 0).toBe(a.course.raid?.raiders.length ?? 0); expect(c.said).not.toContain("alone"); expect(c.settings.record).toBe(0);
+    // Whoever is watched stands still on the table, and is not pushed off it.
+    const { goal } = a.course.run; for (const q of [a, b]) { q.f = createFlight(q.f.spec, { x: goal.x + (q === a ? -14 : 14), z: goal.z, y: goal.top + q.f.spec.stand + 0.2, heading: 0, speed: 0 }); } g.instead.set(0, () => ({ x: 0, y: 0, beat: 0, fold: 0 })); g.instead.set(1, () => ({ x: 0, y: 0, beat: 0, fold: 0 })); g.run(6, () => a.convoy.doing === "arrived"); expect(a.convoy.doing).toBe("arrived");
+    const x = a.f.x, z = a.f.z; g.run(1.5); expect(Math.hypot(a.f.x - x, a.f.z - z)).toBeLessThan(0.3); g.run(40, () => c.convoy.on && c.course.run.leg === 2); g.instead.delete(2);
+    expect(c.convoy.on).toBe(true); expect(c.crew.shared.crew).toEqual(["p0", "p1", "p2"]); expect(c.course.run.end).toBe(null); expect(c.f.onSand).toBe(true); for (const q of [a, b]) expect(Math.hypot(c.f.x - q.f.x, c.f.z - q.f.z)).toBeGreaterThan(5); expect(c.crew.shared.tally.p2).toBe(undefined);
   }, 120000);
 
   it("the storm takes who waits too long", () => {

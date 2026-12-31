@@ -290,13 +290,12 @@ export function createCompany(o: {
   }
   /** Through somebody's eyes, or through one's own again. */
   function look(who: Person | null): void {
-    const f = who?.friend ?? null; watching = who?.id ?? "";
-    if (!!f !== !!watched) o.watch(!!f);
-    watched = f;
+    const f = who?.friend ?? null, was = watched; watching = who?.id ?? ""; watched = f;
+    if (!!f !== !!was) o.watch(!!f);
   }
-  /** Whoever flies is the best to look at, then who has come down somewhere, then who is in the haven. */
+  /** Whoever flies is the best to look at, then who has come down somewhere, then who is in the haven; and last of all whoever is in the belly of the whale: there one only sees where it went down. */
   function choose(): void {
-    const now = crew!.people.get(watching), good = (p: Person): number => ({ flies: 3, lands: 2, arrived: 1 } as Record<string, number>)[p.facts.doing] ?? 0;
+    const now = crew!.people.get(watching), good = (p: Person): number => (({ flies: 3, lands: 2, arrived: 1 } as Record<string, number>)[p.facts.doing] ?? 0) * (p.facts.eaten ? 0.1 : 1);
     if (now?.friend && good(now) === 3) { watched = now.friend; return; }
     const best = others().filter((p) => good(p) > 0).sort((a, b) => good(b) - good(a) || (a.id === watching ? -1 : b.id === watching ? 1 : 0))[0] ?? null;
     if (best?.id !== watching || !watched) look(best); else watched = best.friend;
@@ -318,7 +317,7 @@ export function createCompany(o: {
     const s = crew!.shared, haven = s.stage === "haven";
     return [...crew!.people.values()].filter((p) => p.seat >= 0).sort((a, b) => a.seat - b.seat).map((p) => {
       const d = p.facts.leg === s.leg!.n ? p.facts.doing : "flies", choice = p.facts.leg === s.leg!.n && s.offers[p.facts.vote] ? voted(s.offers[p.facts.vote]) : undefined;
-      return { name: p.name, seat: p.seat, done: !p.facts.inside && (haven ? p.facts.fixed && !!choice : d === "arrived"), state: p.facts.inside ? C.inside : choice ?? (haven && p.facts.fixed ? C.whither : d === "arrived" || haven ? C.arrived : d === "lost" ? C.lost : d === "down" ? C.down : d === "rides" ? C.rides.replace("*", name(crew!.people.get(p.facts.of))) : C.flies) };
+      return { name: p.name, seat: p.seat, done: !p.facts.inside && (haven ? p.facts.fixed && !!choice : d === "arrived"), state: p.facts.eaten ? C.eaten : p.facts.inside ? C.inside : choice ?? (haven && p.facts.fixed ? C.whither : d === "arrived" || haven ? C.arrived : d === "lost" ? C.lost : d === "down" ? C.down : d === "rides" ? C.rides.replace("*", name(crew!.people.get(p.facts.of))) : C.flies) };
     });
   }
   function finish(): void {
@@ -355,7 +354,7 @@ export function createCompany(o: {
   const it: Company = {
     get fleet() {
       if (!crew || !convoy?.on) return []; const n = crew.shared.leg?.n, sat = new Set<string>(); for (const p of crew.people.values()) if (p.facts.doing === "rides" && p.facts.leg === n) sat.add(p.facts.of);
-      return others().filter((p) => p.facts.leg === n && !p.facts.eaten && (p.facts.doing === "flies" || p.facts.doing === "lands" || p.facts.doing === "arrived")).map((p) => ({ id: p.id, seat: p.seat, f: p.friend!.f, kind: p.friend!.kind, body: friends.flying.get(p.id)?.body ?? null, taken: sat.has(p.id), guest: !!p.facts.guest, arrived: p.facts.doing === "arrived" }));
+      return others().filter((p) => p.facts.leg === n && (p.facts.doing === "flies" || p.facts.doing === "lands" || p.facts.doing === "arrived")).map((p) => ({ id: p.id, seat: p.seat, f: p.friend!.f, kind: p.friend!.kind, body: friends.flying.get(p.id)?.body ?? null, taken: sat.has(p.id), guest: !!p.facts.guest, arrived: p.facts.doing === "arrived", eaten: !!p.facts.eaten }));
     },
     get taken() { return !!convoy?.passenger; }, get place() { return crew?.people.get(crew.me)?.seat ?? 9; },
     get on() { return !!crew; }, get aloft() { return !!convoy?.on || !!watched; }, get inSight() { return friends.many; }, get watched() { return watched; }, get crew() { return crew; },
@@ -377,7 +376,7 @@ export function createCompany(o: {
       const all = others(), busy = !!crew && crew.shared.stage !== "meets" && crew.shared.stage !== "over";
       return { line: !crew ? note : crew.strange && !all.length ? C.old : all.length ? C.with.replace("*", inRow(all.map(name))) : C.nobody, go: busy ? C.join : keeper() ? C.setOff : crew?.people.has(crew.keeper) && all.length ? C.waits.replace("*", name(crew.people.get(crew.keeper))) : "…", ready: !!crew && (busy || keeper()) };
     },
-    press() { if (!crew || !convoy) return; if (!crew.people.has(crew.keeper)) { wished = 3; return; } if (crew.shared.stage === "meets" || crew.shared.stage === "over") { if (keeper()) { const { f } = o.own(); if (crew.shared.stage === "over") crew.change((q) => again(q)); const free = o.free(); if (free) convoy.rove(free, free.storm, free.hour); else convoy.begin({ x: f.x, z: f.z, heading: f.heading }); } } else looks = true; },
+    press() { if (!crew || !convoy) return; if (!crew.people.has(crew.keeper)) { wished = 3; return; } if (crew.shared.stage === "meets" || crew.shared.stage === "over") { if (keeper()) { const { f } = o.own(); if (crew.shared.stage === "over") crew.change((q) => again(q)); const free = o.free(); if (free) convoy.rove(free, free.storm, free.hour); else convoy.begin({ x: f.x, z: f.z, heading: f.heading }); } } else if (!crew.shared.crew.includes(crew.me)) looks = true; /* (Whoever has just set out and presses once more is on their way already, and has nothing to look on at.) */ },
     step(now, dt) { convoy?.step(now, dt); },
     fallen() {
       if (!crew || !convoy) return false;
@@ -427,7 +426,7 @@ export function createCompany(o: {
     get hosted() { return !!convoy?.on && !watched && !carried && (roams() || convoy.doing === "arrived"); },
     get soon() { const s = crew?.shared; return s?.stage === "haven" && s.until > 0 ? Math.max(0, s.until - crew!.time(performance.now())) : null; },
     get calls() { return !!crew && !roams() && ((it.soon ?? 9) < BACK || !it.hosted); }, opened: () => !!crew && [...crew.people.values()].some((p) => !p.me && p.opens), get eaten() {
-      const fellows: Fellow[] = []; let loud = 0; const { f } = o.own(); for (const p of others()) { const w = p.within?.told, g = p.friend!; if (w?.whale && p.seat >= 0) fellows.push({ seat: p.seat, prints: footprint(g.kind), told: w.whale }); else if (!w && !g.f.onSand && !g.f.crashed) { const near = 1 - Math.min(1, Math.hypot(g.f.x - f.x, g.f.z - f.z) / LOUD), low = g.f.y - o.world.ground(g.f.x, g.f.z) < 60 ? 1 : 0; loud = Math.max(loud, Math.min(1, 2 * near) * low * Math.min(1, g.hands.beat * 1.5)); } } return { fellows, loud };
+      const fellows: Fellow[] = []; let loud = 0; const { f } = o.own(); for (const p of others()) { const w = p.within?.told, g = p.friend!; if (w?.whale && p.seat >= 0) fellows.push({ seat: p.seat, prints: footprint(g.kind), told: w.whale }); else if (!w && !p.facts.eaten && !g.f.onSand && !g.f.crashed) { const near = 1 - Math.min(1, Math.hypot(g.f.x - f.x, g.f.z - f.z) / LOUD), low = g.f.y - o.world.ground(g.f.x, g.f.z) < 60 ? 1 : 0; loud = Math.max(loud, Math.min(1, 2 * near) * low * Math.min(1, g.hands.beat * 1.5)); } } return { fellows, loud };
     },
     eatenBy(seat) { const p = others().find((q) => q.seat === seat), body = p && friends.bodyOf(p.id); return body ? { body, f: p.friend!.f, prints: footprint(p.friend!.kind) } : null; }, swallowed() { convoy?.giveIn(); choose(); },
     inside: (at) => !!crew && [...crew.people.values()].some((p) => !p.me && p.within?.told.at === at),
@@ -478,7 +477,7 @@ export function createCompany(o: {
       meeting.show(null); onDeck(false);
       const away = new Set(["lost", "rides", "meets", "down"]);
       const held = new Set([convoy.steers]); for (const p of crew.people.values()) if (p.facts.doing === "flies" || p.facts.doing === "lands") held.add(p.facts.of); // (one that somebody else flies now is not there twice)
-      list = others().filter((p) => !p.facts.eaten && !(p.swallowed && now - p.swallowed > 650) /* (its jaws have closed over them) */ && !held.has(p.id) && !away.has(p.facts.doing) || p.friend === watched).map((p) => [p.id, p.friend!] as const); friends.show(list.map(([id, f]) => [id, f, crew!.people.get(id)?.harm] as const), origin, dt, crew.people);
+      list = others().filter((p) => !(p.swallowed ? now - p.swallowed > 650 : p.facts.eaten) /* (its jaws have closed over them) */ && (!held.has(p.id) && !away.has(p.facts.doing) || p.friend === watched)).map((p) => [p.id, p.friend!] as const); friends.show(list.map(([id, f]) => [id, f, crew!.people.get(id)?.harm] as const), origin, dt, crew.people);
       if (stage === "over") { if (!plated && !(o.own().f.crashed) && !o.walker()) finish(); ui.rows(null); return; }
       if (!s.leg || !me) return;
       landed = convoy.doing === "arrived" || stage === "haven" ? landed + dt : 0;

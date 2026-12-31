@@ -72,7 +72,7 @@ export function load(text: string | null = read()): Settings {
     s.feats.havens = Math.floor(num(o.feats?.havens, 0, 1e6, 0));
     for (const c of CRAFTS) { const id = o.sails?.[c]; if (hasSail(c, id)) s.sails[c] = id; }
     if (o.mouse === "aim" || o.mouse === "stick") s.mouse = o.mouse;
-    for (const k of ["asked", "invert", "calm", "sound", "music", "trails", "learned", "landed", "inside", "walked", "stood", "raiders"] as const) if (typeof o[k] === "boolean") s[k] = o[k];
+    for (const k of ["asked", "invert", "calm", "sound", "music", "trails", "learned", "landed", "inside", "walked", "aboard", "stood", "raiders"] as const) if (typeof o[k] === "boolean") s[k] = o[k];
   } catch { /* start fresh */ }
   return s;
 }

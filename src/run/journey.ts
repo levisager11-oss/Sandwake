@@ -123,10 +123,10 @@ export function launch(x: number, y: number, z: number, want: number): number {
 }
 
 /** Every haven one could fly on to from here, the best first: not back into the storm. */
-function reachable(j: Journey, x: number, z: number, stormHeading: number, takes: Takes): { way: Way; bad: number }[] {
+function reachable(j: Journey, x: number, z: number, stormHeading: number, takes: Takes, reaches: readonly number[] = [19000, 30000]): { way: Way; bad: number }[] {
   const from = j.at, all: { way: Way; bad: number }[] = [];
   // (Here and there a neighbour is missing: then one has to look farther out, or the journey would end here.)
-  for (const reach of [19000, 30000]) {
+  for (const reach of reaches) {
     all.length = 0;
     for (const to of havensNear(x, z, reach)) {
       const far = Math.hypot(to.x - x, to.z - z), a = Math.atan2(to.x - x, -(to.z - z)), off = between(a, stormHeading);
@@ -159,13 +159,20 @@ export const plainWays = (j: Journey, x: number, z: number, stormHeading: number
 const WILD: Readonly<Record<string, number>> = { canyon: 0.6, coast: 0.4, black: 0.3 };
 /** An offer as friends tell it to each other: where to, how dangerous, and the number of what it asks for (see tasks.ts). */
 export type Offer = [x: number, z: number, danger: Danger, ask: number];
+/** How much it counts against a safe way that it leads back or round something, beside its rock; and so far out one looks for a second dangerous one (m). */
+/* (Tests take it away: then the safe way is the most open one, as it was before there were three.) */ export const back = { counts: 0.2 };
+export const WIDER = 23500;
 /** Where the three lead, before anybody asks what for: the safe one, the hard one, the crazy one. */
 export function leading(j: Journey, x: number, z: number, stormHeading: number, takes: Takes = "all"): [safe: Way, hard: Way, crazy: Way] | null {
   const all = reachable(j, x, z, stormHeading, takes), few = three(all, takes); if (!few.length) return null;
-  const safe = few.reduce((a, b) => b.rock < a.rock ? b : a), leg = j.legs + 1;
+  // (The most open one is no safe one if it leads back to where the storm comes from.)
+  const badly = new Map(all.map((w) => [w.way, w.bad])), risk = (w: Way): number => w.rock + back.counts * badly.get(w)!, safe = few.reduce((a, b) => risk(b) < risk(a) ? b : a), leg = j.legs + 1;
   const wild = ({ way: { to, rock, far }, bad }: { way: Way; bad: number }): number => rock + (to.land ? WILD[to.land] ?? 0 : 0) + 0.35 * rand2(j.seed + leg, to.i * 131 + to.j, 215) - 0.4 * Math.max(0, bad - 0.7) - Math.max(0, far - 12500) / 4500;
-  const rest = all.filter((w) => w.way !== safe && (w.bad < 1.6 || few.includes(w.way))).sort((a, b) => wild(b) - wild(a)).map((w) => w.way), crazy = rest[0] ?? safe;
-  return [safe, rest[1] ?? crazy, crazy];
+  let rest = all.filter((w) => w.way !== safe && (w.bad < 1.6 || few.includes(w.way)));
+  // (Two dangerous ways to one and the same haven are only half a choice: so for them one looks a little farther out.)
+  if (rest.length < 2) rest = [...rest, ...reachable(j, x, z, stormHeading, takes, [WIDER]).filter((w) => w.way.to !== safe.to && all.every((o) => o.way.to !== w.way.to) && w.bad < 2.6)];
+  const on = rest.sort((a, b) => wild(b) - wild(a)).map((w) => w.way), crazy = on[0] ?? safe;
+  return [safe, on[1] ?? crazy, crazy];
 }
 /**
  * The three ways on from a haven, the same in every game that has the same dice: the safe one is the most open of those there have always been; the other two lead through the wildest land there is, each with a mission of its own.
