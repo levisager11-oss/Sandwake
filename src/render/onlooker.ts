@@ -134,7 +134,9 @@ export function createOnlooker(): Onlooker {
   const one = { yaw: 0, pitch: 0, fov: 0 }, two = { yaw: 0, pitch: 0, fov: 0 }, up = (p: Spot, y: number): Spot => ({ x: p.x, y: p.y + y, z: p.z });
   function shows(s: Scene, e: Spot): void {
     const tall = screen.width < screen.height; if (s.act === "comes" || s.act === "climbs") { frame(e, [up(s.who, -0.15), up(s.who, 1.95)], [up(s.seat, 1.0), s.pivot], tall ? 46 : 33, tall ? 80 : 50, one); return; }
-    const pair = [up(s.who, -0.1), up(s.who, 2.1)]; frame(e, pair, s.also ? [s.also, up(s.also, 1.9), up(s.seat, 0.6)] : [up(s.seat, 0.6)], tall ? 46 : 30, tall ? 72 : 48, one); if (!s.also) return;
+    // (First whoever climbs down, and the aircraft. Who comes running from the gate is waited for, not looked for: the picture opens to them as they come near.)
+    const pair = [up(s.who, -0.1), up(s.who, 2.1)], come = s.also ? smooth(13, 5, hypot(s.also.x - s.pivot.x, s.also.z - s.pivot.z)) : 0, other = s.also && { x: mix(s.who.x, s.also.x, come), y: mix(s.who.y, s.also.y, come), z: mix(s.who.z, s.also.z, come) };
+    frame(e, pair, other ? [other, up(other, 1.9), up(s.seat, 0.6)] : [up(s.seat, 0.6)], tall ? 46 : 30, tall ? 72 : 48, one); if (!s.also) return;
     frame(e, [...pair, up(s.also, -0.1), up(s.also, 2.1)], [], tall ? 40 : 28, tall ? 78 : 52, two); const k = smooth(0, 1, close); one.yaw += wrap(two.yaw - one.yaw) * k; one.pitch = mix(one.pitch, two.pitch, k); one.fov = mix(one.fov, two.fov, k);
   }
 
