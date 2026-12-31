@@ -111,7 +111,7 @@ void main() {
     if (part == ${B.LID}) {
       float x = s - ${f(EYE.s)}, y = vRest.z - ${f(EYE.h)}, here = smoothstep(1.0, 0.45, length(vec2(x / 2.5, y / 1.7))), rim = 1.0 - smoothstep(0.08, 0.62, vMore.z), deep = vMore.w, tears = smoothstep(0.20, 0.03, abs(x + 0.80 - 0.22 * y + 0.05 * sin(y * 7.0))) * smoothstep(0.0, -0.25, y) * smoothstep(-1.9, -0.5, y);
       colour = mix(colour, vec3(0.105, 0.098, 0.093) * (0.55 + 0.7 * cavity) * (0.8 + 0.4 * tone), 0.62 * here); colour *= 1.0 - here * (0.10 + 0.42 * deep); colour *= 1.0 - 0.50 * tears;
-      colour = mix(colour, mix(vec3(0.048, 0.039, 0.036), vec3(0.205, 0.188, 0.176), smoothstep(0.02, 0.30, vMore.z)) * (0.70 + 0.5 * cavity), 0.88 * rim); gloss = mix(gloss, 0.75, max(rim, 0.7 * tears)); dull = mix(dull, 0.36, max(rim, 0.7 * tears));
+      colour = mix(colour, mix(vec3(0.048, 0.039, 0.036), vec3(0.205, 0.188, 0.176), smoothstep(0.02, 0.30, vMore.z)) * (0.70 + 0.5 * cavity), 0.88 * rim); gloss = mix(gloss, 0.75 * smoothstep(0.30, 0.62, vMore.y), max(rim, 0.7 * tears)); dull = mix(dull, 0.36, max(rim, 0.7 * tears));
     }
   } else if (part == ${B.FLESH}) {
     // The roof of its mouth, its tongue, its gullet: wet, dusky, and dark towards the back.

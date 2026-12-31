@@ -4,6 +4,7 @@ import { crusts } from "../src/render/whale/crusts";
 import { BALL } from "../src/render/whale/eye";
 import { createGaze } from "../src/render/whale/gaze";
 import { createHeap } from "../src/render/whale/heap";
+import { THICK } from "../src/render/whale/mouth";
 import { lay, lieDown, newMind } from "../src/run/whale";
 import { newSwell, swellAt } from "../src/world/swell";
 import { frameAt, newBody, newFrame, placeOn, standOn } from "../src/world/whale-body";
@@ -32,7 +33,12 @@ describe("its eye", () => {
 });
 describe("what has grown on it", () => {
   it("is the same on every whale, of very different sizes, crowded and hardly ever one in the other, and more on the finer levels", () => { let had = 0; for (const l of [0, 1, 2, 3, 4]) { const all = crusts(l), sizes = all.map((c) => c.size); expect(all.length).toBeGreaterThan(had); had = all.length; expect(Math.max(...sizes) / Math.min(...sizes)).toBeGreaterThan(5); for (const c of all) expect(Math.hypot(...c.n)).toBeCloseTo(1, 6); } expect(crusts(4)).toEqual(crusts(4)); expect(crusts(4).filter((c) => c.tall > 1.3 * c.size).length, "long ones").toBeGreaterThan(4); });
-  it("has lips on both jaws from corner to corner", () => { const w = build(1); let r = w.next(); while (!r.done) r = w.next(); const q = r.value.attributes.aWhat.array, joints = new Set<number>(); for (let i = 0; i < q.length / 4; i++) if (q[i * 4] === LIP) joints.add(q[i * 4 + 1]); expect([...joints].sort()).toEqual([0, 1, 2]); });
+  it("has lips on both jaws from corner to corner and a fold behind them, and all of them look outwards", () => {
+    const w = build(2); let r = w.next(); while (!r.done) r = w.next(); const g = r.value, p = g.attributes.position.array, n = g.attributes.aWay.array, q = g.attributes.aWhat.array, joints = new Map<number, [number, number]>();
+    // (Round a roll of so many points: away from its middle.)
+    const at: number[] = []; for (let i = 0; i < q.length / 4; i++) if (q[i * 4] === LIP) at.push(i); let k = 0; while (k < at.length) { const joint = q[at[k] * 4 + 1], M = joint === 0 ? 6 : THICK[2], all = at.slice(k, k + M + 1); k += M + 1; const mid = [0, 1, 2].map((c) => all.reduce((sum, i) => sum + p[i * 3 + c] / all.length, 0)), o = joints.get(joint) ?? [0, 0]; joints.set(joint, o); for (const i of all) o[(p[i * 3] - mid[0]) * n[i * 4] + (p[i * 3 + 1] - mid[1]) * n[i * 4 + 1] + (p[i * 3 + 2] - mid[2]) * n[i * 4 + 2] > 0 ? 0 : 1]++; }
+    expect([...joints.keys()].sort()).toEqual([0, 1, 2]); for (const [yes, no] of joints.values()) expect(no / (yes + no)).toBeLessThan(0.2);
+  });
 });
 describe("the sand against its skin", () => {
   const s = newSwell(), ground = (x: number, z: number): number => land(x, z) + swellAt(x, z, s);

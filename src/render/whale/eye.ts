@@ -37,7 +37,7 @@ export function* eyes(l: List, level: number): Generator<undefined, void> {
       z += 0.085 * upper * bell((d - 0.35 * near) / 0.11) + 0.070 * under * bell((d - 0.30 * near) / 0.10);
       // At both corners small ones run out like the feet of a crow.
       const rear = a > PI ? a - 2 * PI : a, front = a - PI, feet = bell(rear / 0.62) * max(0, cos(rear * 19 + 2.2 * sin(d * 2.6))) ** 5 + 0.8 * bell(front / 0.5) * max(0, cos(front * 21 + 1.8 * sin(d * 3.1))) ** 5, f = feet * smooth(0.08, 0.35, d) * smooth(1.9, 0.9, d); z -= 0.062 * f; deep += 0.8 * f;
-      /* (No fold is so deep that the skull shows in it.) */ z = (z < 0 ? -0.13 * (1 - exp(z / 0.13)) : z); z = (z + z0) * smooth(1.0, 0.45, t) - 0.07 * smooth(0.80, 1, t); if (i < 1) z = mix(ball - 0.05, z, i); const w = d > 0 ? bell(d / 0.36) : 1;
+      /* (No fold is so deep that the skull shows in it.) */ { const deepest = 0.60 * max(z0, 0.02); if (z < 0) z = -deepest * (1 - exp(z / deepest)); } z = (z + z0) * smooth(1.0, 0.45, t) - 0.07 * smooth(0.80, 1, t); if (i < 1) z = mix(ball - 0.05, z, i); const w = d > 0 ? bell(d / 0.36) : 1;
       put(p, x, y, z, smooth(0.1, 0.8, t)); p.u = arc(p.s, side * look(x, y, 1)); /* (How far it slides when the lids shut.) */ p.v = (my - shut(mx)) * w; p.much = i < 1 ? 0 : smooth(0.0, 0.16, d); p.more = clamp(deep, 0, 1); p.open = clamp((i < 1 ? 0.25 + 0.4 * i : 0.95) - 0.5 * clamp(deep, 0, 1), 0, 1);
     }, side > 0); yield;
   }
