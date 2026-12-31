@@ -216,7 +216,7 @@ export function createStrangers(o: {
         else if (far < DRAWN) { const waves = mood === "stands" && s.lit > 2 && far < WAVES && been > 1.4 && been % 8.5 < 5.6; shown[0] = { colour: dye, pose: pose(w, waves ? { deed: "wave", done: 1 } : {}) }; if (mood === "runs" && body && Math.hypot(w.x - g.x, w.z - g.z) < 14) out.set(body, false); }
       }
       if (home) {
-        const { c, by, h } = home, q = by ? others().find((p) => p.id === by) ?? null : null, body = by ? q?.body ?? null : o.body(), g = q?.f ?? f, { one, kin } = c, both = (p: { w: Walker; mood: Mood }, w: Walker): PilotPose => p.mood === "greets" && w.pace < 0.4 && Math.hypot(w.x - p.w.x, w.z - p.w.z) < 1.3 ? pose(p.w, { deed: "mend", done: 1, at: { x: w.x, y: h.table.top + 1.36, z: w.z } }) : pose(p.w, p.mood === "waves" ? { deed: "wave", done: 1 } : {});
+        const { c, by, h } = home, q = by ? others().find((p) => p.id === by) ?? null : null, body = by ? q?.body ?? null : o.body(), g = q?.f ?? f, { one, kin } = c, both = (p: { w: Walker; mood: Mood; been: number }, w: Walker): PilotPose => p.mood === "greets" && Math.hypot(w.x - p.w.x, w.z - p.w.z) < 1.3 ? pose(p.w, { deed: "embrace", done: Math.min(1, p.been / 0.7), at: { x: w.x, y: h.table.top, z: w.z } }) : pose(p.w, p.mood === "waves" ? { deed: "wave", done: 1 } : {});
         if (one.mood !== "gone") shown[0] = one.mood === "leaves" && body ? seated(one.w, home.dye, body, g, q?.kind ?? o.kind(), c.side, Math.max(0, Math.min(0.999, 1 - one.been / c.climbs)), true) : { colour: home.dye, pose: both(one, kin.w) };
         if (kin.mood !== "gone") shown[1] = { colour: home.kin, bare: true, pose: both(kin, one.w) };
       }

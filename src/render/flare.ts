@@ -19,6 +19,8 @@ const EVERY = 0.045, DENSE = 1.2;
 const CARDS = 960, SMOKE = 0, STREAK = 1, GLOW = 2, GROUND = 3;
 /** Places where the flame has been are kept so many times a second, for so long. */
 const KEPT = 4, PLACES = 288;
+/** So much more of the wind there is with every metre of height. */
+const SHEAR = 0.0062;
 /** Puffs one flare can have had within that time, and how many numbers belong to each for as long as it lives. */
 const BORN = Math.ceil(STAYS / EVERY) + 2, OWN = 8;
 
@@ -117,7 +119,7 @@ void main() {
     a *= free(vFar, vSoft);
     // The whole trail is round, not every puff of it: it is paler on the side of the sun, and where the sun stands behind it, light comes through where it is thin.
     float side = clamp(0.40 + 0.30 * vSide + 0.16 * dot(vec3(vAt, sqrt(1.0 - r)), vSun) + 0.45 * (cloud - 0.5), 0.05, 1.1), behind = max(-vSun.z, 0.0);
-    vec3 own = mix(vec3(0.43, 0.150, 0.095), vec3(0.66, 0.440, 0.375), smoothstep(0.0, 0.8, old + 0.25 * (cloud - 0.5)));
+    vec3 own = mix(vec3(0.40, 0.165, 0.120), vec3(0.63, 0.455, 0.400), smoothstep(0.0, 0.8, old + 0.25 * (cloud - 0.5)));
     vec3 c = own * (uSunLight * uDim.x * vFree * (0.10 + 0.42 * side + 0.34 * behind * behind * (0.4 + 0.6 * old) * (1.0 - 0.5 * body)) + max(uSky0, 0.0) * uDim.y * 0.46 + uBounce * uDim.y * 0.09);
     // Near the light it glows from within.
     float near = vLook.z; c += (HOT * (0.35 + 0.65 * cloud) + vec3(0.30, 0.16, 0.12) * smoothstep(1.5, 7.0, near)) * near / (1.0 + 0.35 * near) * 0.62;
@@ -146,7 +148,7 @@ void main() {
     vec3 r = stands(at + ivec2(1, 0), size), l = stands(at - ivec2(1, 0), size), u = stands(at + ivec2(0, 1), size), b = stands(at - ivec2(0, 1), size);
     vec3 x = abs(r.z - p.z) < abs(l.z - p.z) ? r - p : p - l, y = abs(u.z - p.z) < abs(b.z - p.z) ? u - p : p - b, N = cross(x, y);
     float big = length(N); N = big > 1e-9 ? mix(N / big, vSun, smoothstep(60.0, 240.0, -p.z)) : vSun;
-    float d = sqrt(q), shine = (max(dot(N, to) / max(d, 0.05), 0.0) * 0.86 + 0.14) / (0.5 + q * 0.035) * smoothstep(reach, reach * 0.3, d) * vLook.x;
+    float d = sqrt(q), shine = (max(dot(N, to) / max(d, 0.05), 0.0) * 0.86 + 0.14) / (0.5 + q * 0.035 * vLook.z) * smoothstep(reach, reach * 0.3, d) * vLook.x;
     // What is there shows of what colour it is by the light it has already.
     vec3 there = min(texelFetch(uScene, at, 0).rgb, vec3(50.0)), own = clamp(there / vLook.y, 0.02, 1.4);
     gl_FragColor = vec4(max(film(there + own * vec3(1.0, 0.075, 0.030) * shine) - film(there), 0.0), 0.0);
@@ -207,8 +209,8 @@ export function createFlares(uniforms: Record<string, IUniform>): Flares {
     return o;
   }
 
-  /** All the smoke of one flare. `lit`: how brightly the flame shines on it, `fall`: how soon that ends. `large`: how many times its true size it is drawn. */
-  function smoke(s: Slot, k: number, t: number, lit: number, fall: number, large: number, origin: { x: number; z: number }): void {
+  /** All the smoke of one flare. `lit`: how brightly the flame shines on it, `fall`: how soon that ends. `large`: how many times its true size it is drawn, `wide`: how many times as thick. */
+  function smoke(s: Slot, k: number, t: number, lit: number, fall: number, large: number, wide: number, origin: { x: number; z: number }): void {
     const oldest = Math.min(STAYS, t - s.start), youngest = Math.max(0, t - s.stop), fx = s.x - origin.x, fz = s.z - origin.z;
     for (let i = Math.floor((t - youngest) / EVERY); many < MOST_PUFFS;) {
       const born = i * EVERY, age = t - born;
@@ -221,14 +223,14 @@ export function createFlares(uniforms: Record<string, IUniform>): Flares {
         const j = clamp(Math.floor(born * KEPT), s.first, s.last), q = (((j % PLACES) + PLACES) % PLACES) * 3, w = (((Math.max(s.first, j - 1) % PLACES) + PLACES) % PLACES) * 3, on = clamp(born * KEPT - j, 0, 1), px = s.at[w] + (s.at[q] - s.at[w]) * on, py = s.at[w + 1] + (s.at[q + 1] - s.at[w + 1]) * on, pz = s.at[w + 2] + (s.at[q + 2] - s.at[w + 2]) * on;
         // It shoots up, is slowed down, and climbs on by its warmth; the wind takes it along, more and more. Where it is thrown about, its neighbours are too. (What one that flies leaves behind has no
         // such push from below: it hangs there, and the wind, which is stronger the higher it is, bends all of it.)
-        const early = 1 - Math.exp(-age / 1.1), up = s.aloft ? 1.3 * age + 0.6 * early : 4.3 * age + 4.4 * early - 0.011 * age * age, blown = s.aloft ? 0.34 + 0.0062 * clamp(py - s.low, 0, 170) : 0.62 + 0.0030 * up, off = (age - 1.5 * (1 - Math.exp(-age / 1.5))) * blown, wild = 0.42 * age ** 0.86;
-        // (Behind one that moves they are drawn out, up to the next that is still there; and so much thinner.)
-        const size = (0.13 + 0.54 * age ** 0.80) * (0.82 + 0.36 * own[e]) * own[e + 7], gap = 0.62 * KEPT * EVERY * Math.max(1, 1.4 * age / DENSE), rx = (s.at[q] - s.at[w]) * gap, ry = (s.at[q + 1] - s.at[w + 1]) * gap, rz = (s.at[q + 2] - s.at[w + 2]) * gap, run = Math.hypot(rx, ry, rz), loose = 0.30 * size, mx = wild * own[e + 3] + loose * own[e + 1], mz = wild * own[e + 4] + loose * own[e + 2];
+        const early = 1 - Math.exp(-age / 1.1), up = s.aloft ? 1.3 * age + 0.6 * early : 4.3 * age + 4.4 * early - 0.011 * age * age, blown = s.aloft ? 0.34 + SHEAR * clamp(py - s.low, 0, 170) : 0.62 + 0.0030 * up, since = age - 1.5 * (1 - Math.exp(-age / 1.5)), off = since * blown, wild = 0.42 * age ** 0.86;
+        // (Each is drawn out along the way from the one before to the one after, which is what the flame has gone meanwhile, less what the air has taken the smoke along; and so much thinner.)
+        const size = (0.13 + 0.54 * age ** 0.80) * (0.82 + 0.36 * own[e]) * own[e + 7], gap = 0.95 * EVERY * Math.max(1, 2 * age / DENSE), vy = (s.at[q + 1] - s.at[w + 1]) * KEPT, taken = blown * (1 - Math.exp(-age / 1.5)) - (s.aloft ? since * SHEAR * vy : 0), climbs = s.aloft ? 1.3 + 0.55 * (1 - early) : 4.3 + 4 * (1 - early) - 0.022 * age, rx = ((s.at[q] - s.at[w]) * KEPT - blowX * taken) * gap, ry = (vy - climbs) * gap, rz = ((s.at[q + 2] - s.at[w + 2]) * KEPT - blowZ * taken) * gap, run = Math.hypot(rx, ry, rz), loose = 0.30 * size, mx = wild * own[e + 3] + loose * own[e + 1], mz = wild * own[e + 4] + loose * own[e + 2];
         const x = px - origin.x + (blowX * off + mx) * large, y = py + (up + 0.25 * size + wild * own[e + 5]) * large, z = pz - origin.z + (blowZ * off + mz) * large;
         const dx = fx - x, dy = s.y - y, dz = fz - z, d = Math.max(0.05, Math.hypot(dx, dy, dz)), thin = smooth(2, 34, age);
         const fades = lives < STAYS ? 1 - smooth(0.62 * lives, lives, age) : (1 - smooth(0.4 * STAYS, STAYS, age)) ** 1.3, o = many * EACH;
-        puffs[o] = x; puffs[o + 1] = y; puffs[o + 2] = z; puffs[o + 3] = size * large; puffs[o + 4] = dx / d; puffs[o + 5] = dy / d; puffs[o + 6] = dz / d;
-        puffs[o + 7] = Math.min(1, age * 5 + 0.15) * fades * Math.min(1, strong) * (0.62 - 0.34 * thin) * Math.max(0.45, Math.sqrt(size / (size + run))); puffs[o + 8] = lit / (0.35 + fall * d * d); puffs[o + 9] = Math.floor(8 + 7.9 * (own[e + 1] * sunX + own[e + 2] * sunZ) * 0.7071) + 0.99 * thin; puffs[o + 10] = own[e]; puffs[o + 11] = rx; puffs[o + 12] = ry; puffs[o + 13] = rz;
+        puffs[o] = x; puffs[o + 1] = y; puffs[o + 2] = z; puffs[o + 3] = size * wide; puffs[o + 4] = dx / d; puffs[o + 5] = dy / d; puffs[o + 6] = dz / d;
+        puffs[o + 7] = Math.min(1, age * 5 + 0.15) * fades * Math.min(1, strong) * (0.62 - 0.36 * thin) * Math.max(0.5, Math.sqrt(size / (size + 0.6 * run))); puffs[o + 8] = lit / (0.35 + fall * d * d); puffs[o + 9] = Math.floor(8 + 7.9 * (own[e + 1] * sunX + own[e + 2] * sunZ) * 0.7071) + 0.99 * thin; puffs[o + 10] = own[e]; puffs[o + 11] = rx; puffs[o + 12] = ry; puffs[o + 13] = rz;
         depth[many] = -Math.hypot(x - eye.value.x, y - eye.value.y, z - eye.value.z); order[many] = many; many++;
       }
       // On to the next that is old enough to have a chance to be there still.
@@ -264,9 +266,10 @@ export function createFlares(uniforms: Record<string, IUniform>): Flares {
         const s = slots[q], burning = s.of >= 0, hard = burning ? strength(s.burns) : 0;
         if (!burning && t - s.stop > STAYS) continue;
         const flicker = 0.80 + 0.13 * wander(t * 17, q) + 0.12 * wander(t * 41, q + 9), power = hard * flicker, x = s.x - origin.x, z = s.z - origin.z, far = Math.hypot(x - eye.value.x, s.y - eye.value.y, z - eye.value.z);
-        if (power > 0.02 && far < 1500) card(GROUND, x, s.y, z, 9 + 46 * dark, 0, 0, 0, power * (0.5 + 4.2 * dark), Math.max(0.004, there * 0.9), 0, 0);
+        // (From high up it lies on the dunes far round about, thin and red, but only where it is dark enough for that.)
+        if (power > 0.02 && far < 1500 && !(s.aloft && dark < 0.3)) card(GROUND, x, s.y, z, s.aloft ? 330 : 9 + 46 * dark, 0, 0, 0, power * (0.5 + 4.2 * dark) * (s.aloft ? smooth(0.3, 0.8, dark) : 1), Math.max(0.004, there * 0.9), s.aloft ? 0.016 : 1, 0);
         // (From kilometres away it would be a hair: it seems nearer than it is, the farther the more.)
-        smoke(s, q * 100, t, power * (0.35 + 2.6 * dark), 0.07 - 0.058 * dark, Math.max(1, (far / 600) ** 0.68), origin);
+        smoke(s, q * 100, t, power * (0.35 + 2.6 * dark), 0.07 - 0.058 * dark, Math.max(1, (far / 600) ** 0.68), Math.max(1, (far / 240) ** 0.84), origin);
       }
       // The farthest first. (They stand nearly in order already.)
       for (let i = 1; i < many; i++) { const o = order[i], d = depth[o]; let j = i - 1; for (; j >= 0 && depth[order[j]] > d; j--) order[j + 1] = order[j]; order[j + 1] = o; }
