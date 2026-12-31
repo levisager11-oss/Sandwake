@@ -104,7 +104,7 @@ import { anyStart, later, nextStart, placeAt, STARTS } from "./world/day";
 import { drifted, nearest, type Near } from "./world/rocks";
 import { drift, steer } from "./flight/aiming";
 import { createTells } from "./hover";
-import { createShortcuts } from "./shortcuts";
+import { createShortcuts, WHALES } from "./shortcuts";
 import { createCloseness, OPEN } from "./walk/close";
 import { besideOnTop, rim, topUnder } from "./walk/tops";
 import { look, sightFor } from "./walk/eyes";
@@ -343,7 +343,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   let journeys = placeAt(settings.hour), journeyHour = settings.hour; // where the journey waits while one looks at something else
   let travels = 0, underway = false, wish = false; // on the way there; somebody has asked to fly meanwhile
   /** Somewhere else in the desert, behind a veil of sand: all of it is there when that falls. False: another one has set out in the meantime. */
-  async function travel(put0: () => Flight, hour: number): Promise<boolean> {
+  async function travel(put0: () => Flight, hour: number, /** What else has to be there before it grows light. */ also?: () => Promise<unknown>): Promise<boolean> {
     const mine0 = ++travels; underway = true;
     await veiled(1, 240);
     if (mine0 !== travels) return false;
@@ -352,7 +352,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     stage.time = settings.hour = shownHour = hour;
     course.aim(f.x, f.z, f.heading); formation.reset(); chase.reset(f); titleView = sunward() + ACROSS;
     frame(0, false);
-    await rocks.warm(f.x, f.z, course.tables); await havens.warm(course.way?.to ?? null, null, stage.origin); await places.warm(f.x, f.z); await bridges.warm(f.x, f.z); await bones.warm(f.x, f.z); await stage.near(f.x, f.z);
+    await rocks.warm(f.x, f.z, course.tables); await havens.warm(course.way?.to ?? null, null, stage.origin); await places.warm(f.x, f.z); await bridges.warm(f.x, f.z); await bones.warm(f.x, f.z); await stage.near(f.x, f.z); await also?.();
     if (mine0 !== travels) return false;
     go();
     // (The sand and its light take a few pictures.)
@@ -1177,7 +1177,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     awake = Math.min(1, awake + real / 0.9);
     const dt = still ? 0 : Math.min(real, LONGEST) * awake;
     // (The mouse points while the aircraft is in one's own hands. Before that, and while the keys steer, it points where one flies.)
-    input.busy = flying; input.aims = flying && taken && !still && !afoot && !stay.on && fell < 0 && !course.run.end && !ui.sheetOpen && !company.carried && !company.watched && !letting;
+    input.busy = flying; input.aims = flying && taken && !underway && !still && !afoot && !stay.on && fell < 0 && !course.run.end && !ui.sheetOpen && !company.carried && !company.watched && !letting;
     if (!input.aiming) { const v = Math.hypot(f.vx, f.vz); input.aim.reset(f.heading, f.onSand || v < 6 ? 0 : Math.atan2(f.vy, v)); } else if (cockpit.inside) input.aim.within(f.heading, 0.7);
     chase.aim = input.aiming && !cockpit.inside ? input.aim : null;
     if (!photo.isOpen && !map.isOpen && !ui.menu.isOpen) input.update(Math.min(real, LONGEST));
@@ -1410,7 +1410,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   // Whoever has been invited is with their friends right away.
   if (MEETS) { hosts(() => { if (mode !== "together" && !flying) pickWay("together"); }, (name) => { called = name; company.crew?.call(name); }); if (invite) pickWay("together"); }
 
-  const shortcuts = TESTING ? createShortcuts(root, [["Whale", () => whales.call("roams")], ["Whale asleep", () => whales.call("sleeps")], ["Ship", () => trader.call()],
+  const shortcuts = TESTING ? createShortcuts(root, [
+    // (To where they live, for they come nowhere else: the wave right ahead; or in front of its bed, at noon, a little beside it: right ahead one's own aircraft would hide it.)
+    ["Whale", () => { void travel(() => begin(WHALES.x, WHALES.z, 0, 45, f.t), stage.time).then((there) => { if (there) whales.call("roams"); }); }],
+    ["Whale asleep", () => { void travel(() => { f = begin(WHALES.x, WHALES.z, 0, 45, f.t); const { x, z } = whales.call("sleeps"), a = Math.atan2(x - f.x, -(z - f.z)); return begin(x - Math.sin(a) * 520 + Math.cos(a) * 75, z + Math.cos(a) * 520 + Math.sin(a) * 75, a, 45, f.t); }, 12.6, async () => { const from = performance.now(); while (!whales.model.prepare(10) && performance.now() - from < 7000) await new Promise((r) => setTimeout(r, 0)); }); }],
+    ["Ship", () => trader.call()],
     ["Bones", () => { void travel(() => begin(BONEYARD.x, BONEYARD.z + 1900, 0, 110, f.t), stage.time); }]]) : null;
   const recorder = createRecorder(), gauge = TESTING ? createGauge() : null;
 
