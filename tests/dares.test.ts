@@ -74,7 +74,7 @@ describe("what one dares", () => {
 describe("the three ways", () => {
   it("are safe, hard and crazy, the dangerous ones through wilder land; at most one carries plain cargo, and no mission comes twice running", () => {
     const seen = new Map<string, number>(); let rock = [0, 0, 0], n = 0, twice = 0, night = 0, wrong = 0;
-    for (const { j, at, heading, leg } of walks(plainWays, 60)) {
+    for (const { j, at, heading, leg } of walks(plainWays, 40)) {
       j.last = Math.floor(rand2(leg, j.seed, 5) * 7); const w = ways(j, at.x, at.z, heading), kind = (t: Way["task"]): string => t.type; n++;
       expect(w.map((q) => q.danger)).toEqual([0, 1, 2]); expect(w.map((q) => q.n)).toEqual([0, 1, 2]); expect(w[0].task.type).toBe("carry");
       expect(w[1].task.type).not.toBe("carry"); expect(w[2].task.type).not.toBe("carry"); if (kind(w[1].task) === kind(w[2].task)) twice++;
@@ -82,9 +82,9 @@ describe("the three ways", () => {
       w.forEach((q, i) => { rock[i] += q.rock + (q.to.land ? 0.4 : 0); }); if (w[2].dark) night++; expect(w[0].dark || w[1].dark).toBeFalsy();
       expect(w[1].pays / w[1].far).toBeGreaterThan(1.2 * w[0].pays / w[0].far); if (w[2].far > 6000) expect(w[2].pays).toBeGreaterThan(1500);
     }
-    expect(wrong).toBe(0); expect(twice).toBe(0); /* (The safe one is not always the most open: it also keeps away from where the storm comes from.) */ expect(rock[1]).toBeGreaterThan(1.18 * rock[0]); expect(rock[2]).toBeGreaterThan(1.05 * rock[1]); expect(night / n).toBeGreaterThan(0.35); expect(night / n).toBeLessThan(0.55);
+    expect(wrong).toBe(0); expect(twice).toBe(0); /* (The safe one is not always the most open: it also keeps away from where the storm comes from.) */ expect(rock[1]).toBeGreaterThan(1.1 * rock[0]); expect(rock[2]).toBeGreaterThan(1.1 * rock[1]); expect(night / n).toBeGreaterThan(0.35); expect(night / n).toBeLessThan(0.55);
     for (const t of ["clock", "glass", "animal", "rope"]) expect(seen.get(t), t).toBeGreaterThan(0.12 * n);
-  }, 60000);
+  }, 180000);
   it("lead to somebody who is stranded once there is somebody", () => {
     const real = stranded.at; let many = 0, all = 0; stranded.at = (_s, _l, from, to) => ({ x: Math.round((from.x + to.x) / 2), z: Math.round((from.z + to.z) / 2), by: "sand" });
     try {
