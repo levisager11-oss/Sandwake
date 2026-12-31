@@ -68,7 +68,7 @@ export function createWitness(o: { course: Course; seen(): Flight; solids: reado
       if (all && hands && begun === all.q.of) { left = begun; look.leave(); }
       const q = all && all.q.of !== left && !danger() ? all : null; if (q && still > STILL) begun = q.q.of; const goes = !!q && begun === q.q.of; waits = q ? waits + dt : 0;
       target = goes ? { x: q.q.who.x, y: q.q.who.y + 1.2, z: q.q.who.z } : null; on = !!q && !v.inside && (goes || waits < 1.2);
-      look.update(goes && !v.inside ? q.q : null, roomAt(q ? q.h : there?.h ?? null), { width: v.width, height: v.height, sun: o.sun(), calm: v.calm, plate: q ? !!q.h : !!there?.h }, v.eye, dt); return v.inside ? v.fov : look.place(v.eye, v.turn, v.fov, o.seen());
+      look.update(q && !v.inside ? q.q : null, roomAt(q ? q.h : there?.h ?? null), { width: v.width, height: v.height, sun: o.sun(), calm: v.calm, plate: q ? !!q.h : !!there?.h }, v.eye, dt, goes); return v.inside ? v.fov : look.place(v.eye, v.turn, v.fov, o.seen());
     },
     glance(chase, inside) {
       chase.gentle = false; if (!inside || !target) return; const f = o.seen(), dx = target.x - f.x, dz = target.z - f.z, to = Math.atan2(dx, -dz) - f.heading, aside = Math.atan2(Math.sin(to), Math.cos(to)), most = chase.calm ? 0.5 : 2.05;

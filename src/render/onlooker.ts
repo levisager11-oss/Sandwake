@@ -24,8 +24,8 @@ export interface Onlooker {
   /** 0: all behind the aircraft, 1: all beside it. */ readonly share: number;
   /** Where it stands. */ readonly at: Spot;
   /** Somebody has touched something: for this story it is over. */ leave(): void;
-  /** Once a picture. `scene`: what there is to be seen, if anything. `chase`: where the camera behind the aircraft is. */
-  update(scene: Scene | null, room: Room, screen: Screen, chase: Spot, dt: number): void;
+  /** Once a picture. `scene`: what there is to be seen, if anything. `chase`: where the camera behind the aircraft is. `goes`: it may go there now; until then it only looks for a place to stand. */
+  update(scene: Scene | null, room: Room, screen: Screen, chase: Spot, dt: number, goes?: boolean): void;
   /** From where the camera would be to where it is; gives back the angle of view (degrees). `middle`: of the aircraft, in this picture. */
   place(eye: Vector3, turn: Quaternion, fov: number, middle: { x: number; z: number }): number;
 }
@@ -43,6 +43,8 @@ const LIFTS = [1.35, 2.5, 4.2] as const;
 const HULL = 1.7, ROCK = 1.3, SAND = 1.15;
 /** With calm: so far the view turns at most (radians), and so slowly (rad/s). */
 const TURNS = 0.5, SLOWLY = 0.35;
+/** So much time in every picture goes into looking for a place (ms). */
+const WORKS = 1.2;
 
 interface Stand { way: number; lift: number; far: number; near: number; /** It begins to come nearer when they are so near (m). */ from: number }
 /** How near it has come (0 to 1) when they are so far off. */
@@ -57,7 +59,7 @@ function edge(c: Scene["craft"], way: number, more: number): number {
 
 export function createOnlooker(): Onlooker {
   let now: Scene | null = null, stand: Stand | null = null, left: object | null = null, u = 0, close = 0, room: Room = { ground: () => 0, stone: () => 99 }, screen: Screen = { width: 16, height: 9, sun: { x: 0, y: 1, z: 0 }, calm: false, plate: false }, dt = 0, hurried = false, takes = 3;
-  const at: Spot = { x: 0, y: 0, z: 0 }, euler = new Euler(0, 0, 0, "YXZ"), view = { yaw: 0, pitch: 0, fov: 0, fresh: true }; let round = NaN, turned = NaN, turns = 0;
+  const at: Spot = { x: 0, y: 0, z: 0 }, euler = new Euler(0, 0, 0, "YXZ"), view = { yaw: 0, pitch: 0, fov: 0, fresh: true }; let round = NaN, turned = NaN, turns = 0, seeking: Generator<undefined, Stand | null> | null = null;
 
   /** Where it stands: `k` 0 as far off as at first, 1 near. */
   function eyeAt(s: Scene, { way, lift, far, near }: Stand, k: number, out: Spot): Spot { const d = mix(far, near, k); out.x = s.pivot.x + sin(way) * d; out.z = s.pivot.z - cos(way) * d; out.y = max(room.ground(out.x, out.z), s.pivot.y - 1.5) + lift; return out; }
@@ -70,8 +72,8 @@ export function createOnlooker(): Onlooker {
     }
     return true;
   }
-  /** The best place for it, or null: there is none from which one would see them. */
-  function look(s: Scene, chase: Spot): Stand | null {
+  /** The best place for it, or null: there is none from which one would see them. In small steps: asking for rock takes long, in a gorge above all. */
+  function* look(s: Scene, chase: Spot): Generator<undefined, Stand | null> {
     const { craft: c, pivot: p, seat, from } = s, home = s.act === "home" || s.act === "meets", size = clamp((seat.y - c.y) / 2.3, 0.85, 1.75), fars = home ? [7.4] : screen.width > screen.height ? [8.8 * size] : [8.8 * size, 13 * size], near = home ? 5.6 : 5.0 * size, out = c.heading + s.side * PI / 2;
     const comes = atan2(from.x - p.x, p.z - from.z), l = hypot(from.x - p.x, from.z - p.z), behind = atan2(chase.x - c.x, c.z - chase.z), low = hypot(screen.sun.x, screen.sun.z), wide = 2 * arc(tan(RAD * (screen.width > screen.height ? 25 : 40)) * screen.width / screen.height * 0.8), e: Spot = { x: 0, y: 0, z: 0 }, all: { s: Stand; cost: number }[] = [];
     const between = (ax: number, az: number, bx: number, bz: number): number => abs(wrap(atan2(ax - e.x, e.z - az) - atan2(bx - e.x, e.z - bz)));
@@ -94,11 +96,11 @@ export function createOnlooker(): Onlooker {
     for (const lift of LIFTS) {
       let best: Stand | null = null, least = Infinity;
       for (const { s: q, cost } of all) {
-        if (cost >= least) break; const here = { ...q, lift }; let ok = true, more = cost;
-        for (const k of [1, 0]) { eyeAt(s, here, k, e); if (room.stone(e.x, e.y, e.z) < ROCK || max(room.ground(e.x + 0.9, e.z), room.ground(e.x - 0.9, e.z), room.ground(e.x, e.z + 0.9), room.ground(e.x, e.z - 0.9)) > e.y - 0.7 || !sees(e, chest, s, false) || !home && !sees(e, seat, s, true)) { ok = false; break; } }
+        if (cost >= least) break; yield; const here = { ...q, lift }; let ok = true, more = cost;
+        for (const k of [1, 0]) { yield; eyeAt(s, here, k, e); if (room.stone(e.x, e.y, e.z) < ROCK || max(room.ground(e.x + 0.9, e.z), room.ground(e.x - 0.9, e.z), room.ground(e.x, e.z + 0.9), room.ground(e.x, e.z - 0.9)) > e.y - 0.7 || !sees(e, chest, s, false) || !home && !sees(e, seat, s, true)) { ok = false; break; } }
         if (!ok) continue;
         for (const k of [0.25, 0.5, 0.75]) { around(chase, e, k, c, c, along); if (room.stone(along.x, along.y, along.z) < ROCK) { ok = false; break; } }
-        if (!ok) continue; if (!sees(e, half, s, false)) more += 0.5; if (!sees(e, start, s, false)) more += 0.25;
+        if (!ok) continue; yield; eyeAt(s, here, 0, e); if (!sees(e, half, s, false)) more += 0.5; if (!sees(e, start, s, false)) more += 0.25;
         if (more < least) { least = more; best = here; }
       }
       if (best) return best;
@@ -143,13 +145,17 @@ export function createOnlooker(): Onlooker {
   return {
     get share() { return screen.calm ? 0 : soft(u); }, at,
     leave() { if (now && left !== now.of) { left = now.of; hurried = true; } },
-    update(scene, r, on, chase, step) {
+    update(scene, r, on, chase, step, goes = true) {
       room = r; screen = on; dt = step; if (dt <= 0) return;
-      const wants = !!scene && scene.of !== left;
-      if (scene && (wants || u > 0)) { const other = !now || now.of !== scene.of; if (other && u > 0 && now) { /* (First it goes back; then it can go to somebody else.) */ u = max(0, u - dt / COMES[0]); return; } now = scene; if (other) { stand = null; close = scene.act === "climbs" ? 1 : 0; view.fresh = true; round = turned = NaN; turns = 0; hurried = false; stand = look(scene, chase); if (stand) { const c = scene.craft, a = eyeAt(scene, stand, 0, at); takes = 1.875 * hypot(wrap(atan2(a.x - c.x, c.z - a.z) - atan2(chase.x - c.x, c.z - chase.z)) * (hypot(a.x - c.x, a.z - c.z) + hypot(chase.x - c.x, chase.z - c.z)) / 2, hypot(a.x - c.x, a.z - c.z) - hypot(chase.x - c.x, chase.z - c.z), a.y - chase.y) / PACE; } if (!stand && !screen.calm) { /* (There is nowhere it could stand.) */ left = scene.of; } } }
+      const wants = !!scene && scene.of !== left, away = goes || u > 0;
+      if (scene && (wants || u > 0)) { const other = !now || now.of !== scene.of; if (other && u > 0 && now) { /* (First it goes back; then it can go to somebody else.) */ u = max(0, u - dt / COMES[0]); return; } now = scene; if (other) { stand = null; close = scene.act === "climbs" ? 1 : 0; view.fresh = true; round = turned = NaN; turns = 0; hurried = false; seeking = screen.calm ? null : look(scene, { x: chase.x, y: chase.y, z: chase.z }); } }
+      if (seeking && now) for (const until = performance.now() + WORKS; seeking && performance.now() < until;) {
+        const q = seeking.next(); if (!q.done) continue; seeking = null; stand = q.value; if (!stand) { /* (There is nowhere it could stand.) */ left = now.of; break; }
+        const c = now.craft, a = eyeAt(now, stand, 0, at); takes = 1.875 * hypot(wrap(atan2(a.x - c.x, c.z - a.z) - atan2(chase.x - c.x, c.z - chase.z)) * (hypot(a.x - c.x, a.z - c.z) + hypot(chase.x - c.x, chase.z - c.z)) / 2, hypot(a.x - c.x, a.z - c.z) - hypot(chase.x - c.x, chase.z - c.z), a.y - chase.y) / PACE;
+      }
       if (now) { const to = now.act === "climbs" || now.act === "meets" ? 1 : now.act === "comes" && stand ? nears(stand, hypot(now.who.x - now.pivot.x, now.who.z - now.pivot.z)) : 0; close += clamp(to - close, -0.7 * dt, 0.7 * dt); }
       if (now && stand) eyeAt(now, stand, soft(clamp(close, 0, 1)), at);
-      u = clamp(u + (wants && (stand || screen.calm) ? dt / clamp(takes, GOES[0], now && (now.act === "home" || now.act === "meets") ? ARRIVES : GOES[1]) : -dt / (hurried ? HURRIES : clamp(takes, ...COMES))), 0, 1); if (u === 0 && !scene && abs(turns) < 1e-4) { now = null; stand = null; }
+      u = clamp(u + (wants && scene.of !== left && away && (stand || screen.calm) ? dt / clamp(takes, GOES[0], now && (now.act === "home" || now.act === "meets") ? ARRIVES : GOES[1]) : -dt / (hurried ? HURRIES : clamp(takes, ...COMES))), 0, 1); if (u === 0 && !scene && abs(turns) < 1e-4) { now = null; stand = null; }
     },
     place(eye, turn, fov, middle) {
       if (!now) return fov; euler.setFromQuaternion(turn, "YXZ"); const yaw = -euler.y;
