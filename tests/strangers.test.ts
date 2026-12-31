@@ -22,7 +22,7 @@ function games(kinds: readonly Craft[], late = 9): { all: Game[]; run(seconds: n
   kinds.forEach((kind, seat) => {
     const g = { id: "p" + seat, seat, kind, settings: fresh(), told: [] } as unknown as Game; g.f = createFlight(SPECS[kind], { x: from.x + 60 * seat, z: from.z, y: from.table.top + 60, heading: 0, speed: 40 });
     g.course = createCourse({ flight: () => g.f, craft: () => SPECS[kind], onEarned() {}, settings: g.settings, legUi, havenUi, onLanded() {}, onAgain() {}, onOut() {}, onRetry() {}, onOver: () => ({ best: 0, name: "" }) });
-    g.strangers = createStrangers({ stage, sand: {}, course: g.course, tracks: { step() {} } as never, flight: () => g.f, seen: () => g.f, body: () => ({ group: new Group() }) as never, kind: () => kind, on: () => true, foot: () => null, sun: () => new Vector3(0.6, 0.5, 0.6), hour: () => 10, soil: height, solids: [], wind: () => ({ x: 3, z: 1 }), drops() {}, camp: () => ({ group: new Group() }), calls() {}, others: () => all.filter((q) => q !== g).map((q) => q.told[0]?.[0]).filter((q): q is Other => !!q), seat: () => seat, flies: () => !g.out });
+    g.strangers = createStrangers({ stage, sand: {}, course: g.course, tracks: { step() {} } as never, flight: () => g.f, seen: () => g.f, body: () => ({ group: new Group() }) as never, kind: () => kind, on: () => true, foot: () => null, sun: () => new Vector3(0.6, 0.5, 0.6), hour: () => 10, soil: height, solids: [], wind: () => ({ x: 3, z: 1 }), drops() {}, camp: () => ({ group: new Group() }), calls() {}, others: () => all.filter((q) => q !== g).map((q) => q.told[0]?.[0]).filter((q): q is Other => !!q), seat: () => kinds.length > 1 ? seat : 9, flies: () => !g.out });
     if (kinds.length > 1) g.course.join(leg, true); else { g.course.begin(); } all.push(g);
   });
   return { all, leg, run(seconds, each) {
@@ -70,6 +70,13 @@ describe("somebody who is stranded, seen by all who fly there", () => {
     const { all, run } = games(["heron", "swift"]), [a, b] = all, g = landingBy(camp)!; run(0.1); for (const q of all) { q.strangers.wait(camp); flies(q, camp.x + 700, camp.z); } run(2); stands(a, g.x, g.z); run(30); expect(a.course.guest).toBe(true); flies(a, camp.x + 1500, camp.z); run(1);
     a.eaten = true; stands(b, g.x, g.z); run(12); expect(b.strangers.now.stranded!.mood).toBe("rides"); expect(b.strangers.now.carrier).toBe("p0"); expect(b.course.guest).toBe(false); a.eaten = false; run(1); expect(b.strangers.now.stranded!.mood).toBe("rides");
     a.eaten = false; a.out = true; a.course.giveUp(); run(45); expect(a.course.guest).toBe(false); expect(b.course.guest).toBe(true); expect(a.strangers.now.stranded!.mood).toBe("rides"); expect(a.strangers.now.carrier).toBe("p1");
+  });
+  it("a trap shuts over a friend also when the one whose game moves the raiders has long landed", () => {
+    const { all, run } = games(["heron", "swift"]), [a, b] = all; run(0.1); for (const q of all) { flies(q, camp.x + 6000, camp.z); q.strangers.call({ kind: "trap", by: "wreck", x: camp.x, z: camp.z }); } arrives(a); run(1); expect(a.course.run.end).toBe("landed");
+    // (Whose raiders they are, and who is with one, pack.ts says.)
+    const raid = a.course.raid!; expect(raid.raiders.length).toBe(2); raid.pack = { others: [b.f], patience: 100 }; flies(b, camp.x + 60, camp.z); b.f.above = 20; run(1); expect(a.strangers.now.trap!.shut).toBeGreaterThan(0); expect(raid.raiders.some((r) => !r.done)).toBe(true);
+    // Alone nothing stirs any more once one stands in the haven.
+    const { all: [c], run: on } = games(["heron"]); on(0.1); c.strangers.call({ kind: "trap", by: "wreck", x: camp.x, z: camp.z }); const { trap } = c.strangers.now; c.course.run.end = "landed"; flies(c, camp.x + 60, camp.z); c.f.above = 20; on(1); expect(trap!.shut).toBe(-1);
   });
   it("alone: the storm waits while they come, and one is helped down to them", () => {
     const { all: [a], run } = games(["heron"]); run(0.1); a.strangers.wait(camp); flies(a, camp.x + 300, camp.z); run(2); expect(a.course.run.waits).toMatchObject({ r: 16 }); expect(a.course.run.eases).toBeUndefined(); const g = landingBy(camp)!; stands(a, g.x, g.z); run(2); expect(a.course.run.eases).toBeLessThan(0.3);

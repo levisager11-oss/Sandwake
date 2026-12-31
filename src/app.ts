@@ -446,7 +446,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   /** Whoever comes while the others are on their way leaves the title for where the friend is whose eyes they have until the next haven. */
   function late(): void {
-    ui.ways.ask(null); ui.start(); input.center(); legUi.hide(); flying = true; taken = false; since = 0; beside = 0;
+    ui.ways.ask(null); ui.start(); input.center(); legUi.hide(); flying = taken = true; since = 0; beside = 0;
     void travel(() => { const { x, z, heading, above } = company.watched?.f ?? f; return begin(x, z, heading, Math.max(45, above), f.t); }, company.hour);
   }
 
@@ -772,7 +772,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   }
   /** Together nobody can stop the time for others: while one is inside, all that happens outside goes on, unseen. */
   function beyond(dt: number): void {
-    company.begin(shownAt || performance.now()); if (belly.on) { /* (One's aircraft stands in there: only the storm and the others go on, and raiders that nobody else moves.) */ company.step(performance.now(), 0); course.after(dt, true); return; } if (company.aloft) taken = company.free; course.prepare(1); owed += dt; while (owed >= STEP) { oneStep(); owed -= STEP; } share = owed / STEP; between(seen, last, f);
+    company.begin(shownAt || performance.now()); if (belly.on) { /* (One's aircraft stands in there: only the storm and the others go on, and raiders that nobody else moves.) */ company.step(performance.now(), 0); strangers.step(dt); course.after(dt, true); return; } if (company.aloft) taken = company.free; course.prepare(1); owed += dt; while (owed >= STEP) { oneStep(); owed -= STEP; } share = owed / STEP; between(seen, last, f);
   }
   /** Somebody who is in the same house: where on the screen, and from where one hears them. */
   const spotIn = (id: string): ReturnType<Parameters<typeof company.indoors>[1]> => {
@@ -1199,7 +1199,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     chase.storm = flying && !course.run.end && !afoot ? course.run.inside : 0;
     owed += dt;
     // Through a friend's eyes: one's own aircraft goes where theirs is.
-    if (eyes) { owed = 0; Object.assign(f, eyes.f); f.events = []; Object.assign(last, f); Object.assign(hands, eyes.hands); for (let left = Math.min(dt, 0.1); left > 1e-6; left -= STEP) company.step(performance.now(), Math.min(left, STEP)); Object.assign(f, last); course.after(dt); }
+    if (eyes) { owed = 0; Object.assign(f, eyes.f); f.events = []; Object.assign(last, f); Object.assign(hands, eyes.hands); for (let left = Math.min(dt, 0.1); left > 1e-6; left -= STEP) company.step(performance.now(), Math.min(left, STEP)); Object.assign(f, last); strangers.step(Math.min(dt, 0.1)); course.after(dt); }
     strangers.frame(dt);
     trader.frame(measuring && !trader.drill ? 0 : dt, { mode: flying ? mode : "", afoot, roams: company.ship, decks: company.decks });
     if (lands) owed = 0; while (owed >= STEP) { oneStep(); owed -= STEP; }

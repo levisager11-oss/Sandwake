@@ -80,7 +80,7 @@ export function createStrangers(o: {
   let home: { c: Homecoming; h: Haven; by: string; dye: number; kin: number } | null = null;
   let figures: Pilots | null = null, flares: Flares | null = null, fetched = false, hearth: Object3D | null = null, dye = 0;
   const seats = new Map<Model, number>(), burning: (Burning | null)[] = [null, null], world = { ground: o.soil };
-  const others = (): readonly Other[] => o.others?.() ?? [];
+  const others = (): readonly Other[] => o.others?.() ?? [], grouped = (): boolean => (o.seat?.() ?? 9) < 9;
 
   /** (Their shaders are built while one stands in the first haven and reads: before that nobody waits anywhere. Whoever flies on at once has them a little later.) */
   function fetch(): void {
@@ -134,7 +134,7 @@ export function createStrangers(o: {
       const q = carrier ? all.find((p) => p.id === carrier) : null, f = q?.f ?? o.seen(), landed = q ? q.arrived : run.end === "landed"; s.been += dt; if (carrier && !q) return;
       if (landed && course.way && f.onSand) arrives(q ?? null);
       // (Whoever has them is down, and they with them: alone that is the end of it. In a group they are by their fire again, as in every other game, which only hears that nobody has them any more.)
-      else if (!q && run.end) { if ((o.seat?.() ?? 9) < 9) { course.host(false); returns(s); } else s = null; }
+      else if (!q && run.end) { if (grouped()) { course.host(false); returns(s); } else s = null; }
       return;
     }
     const near = nearest(s.w.x, s.w.z), had = s.mood, lit = s.lit; if (near && carrier !== near.who && had !== "boards") carrier = near.who;
@@ -184,7 +184,8 @@ export function createStrangers(o: {
         if (home.c.one.mood === "gone" && home.c.kin.mood === "gone" || Math.hypot(f.x - h.x, f.z - h.z) > DRAWN) home = null;
       }
     },
-    step(dt) { const { raid, run } = course; if (trap && raid && !run.end) trapStep(trap, raid, o.flight(), o.foot(), o.sun(), dt); },
+    // (In a group it lies in wait for the others still when one has landed oneself, or whoever moves the raiders would keep it open.)
+    step(dt) { const { raid, run } = course; if (trap && raid && (!run.end || grouped())) trapStep(trap, raid, o.flight(), o.foot(), o.sun(), dt); },
     show(dt) {
       const f = o.seen(), { origin, dim, light } = stage, cam = stage.camera, t = f.t, out = new Map<Model, boolean>();
       const far = s ? Math.hypot(s.w.x - f.x, s.w.z - f.z) : home ? 0 : Infinity; if (far < READY || call || course.guest || o.on() && course.run.end === "landed") fetch();
