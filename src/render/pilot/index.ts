@@ -68,6 +68,8 @@ export interface Pilots {
   flareOf(n: number, out: { x: number; y: number; z: number }): void;
   /** Where its eyes are, in the world. */
   eyesOf(n: number, out: { x: number; y: number; z: number }): void;
+  /** Where its breast is, for whatever it carries on it: of places told as they are while it stands straight (x to its right, y up, z behind), where x, y and z point now, and where the place under its feet is; in the world. */
+  breastOf(n: number, out: Float64Array): void;
   readonly numbers: { triangles: readonly number[]; points: number; calls: number; work: number };
   dispose(): void;
 }
@@ -220,6 +222,7 @@ export function createPilots(sand: Record<string, IUniform>, wanderer = false): 
     },
     lift(n, by) { if (all[n].there) lifted(all[n], by); },
     flareOf(n, out) { spot(all[n], FLARE, 0, out); }, eyesOf(n, out) { spot(all[n], HEAD, 1, out); },
+    breastOf(n, out) { const o = all[n], { m } = o.bones, T = o.turn; for (let r = 0; r < 4; r++) { const i = CHEST * 12 + r * 3, x = m[i], y = m[i + 1], z = m[i + 2]; for (let k = 0; k < 3; k++) out[r * 3 + k] = T[k] * x + T[3 + k] * y + T[6 + k] * z; } out[9] += o.x; out[10] += o.y; out[11] += o.z; },
     dispose() { for (const m of meshes) m.geometry.dispose(); dressed.dispose(); laid.dispose(); told.dispose(); group.removeFromParent(); },
   };
   return model;

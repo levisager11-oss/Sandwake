@@ -657,11 +657,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     on: () => flying && taken && (mode === "journey" || mode === "today" || mode === "together" && company.on && !company.roams) && !measuring, foot: () => afoot?.walker ?? null, sun: () => { sunward(); return sun; }, hour: () => stage.time,
     input, soil: sandsAlone, solids: [(at, y) => rock(at, y), (at, y) => wrecks(at, y)], wind(x, z) { course.world.wind(x, height(x, z) + 2, z, seen.t, breeze); return breeze; },
     drops(q) { haul.down.push(q); const m = places.createFind(q.kind).group; m.rotation.order = "YXZ"; m.rotation.set(0, -q.turn, q.tilt); m.renderOrder = 0.14; laid.set(q, m); stage.scene.add(m); }, camp: () => places.createFind("camp"), calls(x, z) { const far = Math.hypot(x - f.x, z - f.z), side = sideOf(x, z); sound.signal(2, far, side); sound.flare(far, side); },
-    others: () => mode === "together" ? company.fleet : [], taken: () => mode === "together" && company.taken, seat: () => mode === "together" ? company.place : 9, flies: () => !(mode === "together" && (company.downed || company.carried || company.watched)),
+    others: () => mode === "together" ? company.fleet : [], taken: () => mode === "together" && company.taken, seat: () => mode === "together" ? company.place : 9, flies: () => !(mode === "together" && (company.downed || company.carried || company.watched)), more: (at) => animal.films(at),
   });
 
   /** The frightened animal in its basket, and who waits for it (src/animal.ts). */
-  const animal = createAnimal({ on: () => flying, stage, sand: ((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms, course, seen: () => seen, body: () => body, kind: () => kind, wind(x, z) { course.world.wind(x, height(x, z) + 2, z, seen.t, breeze); return breeze; }, tell(text, seconds) { advice = text; advised = seconds; } });
+  const animal = createAnimal({ on: () => flying, stage, sand: ((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms, course, seen: () => seen, body: () => body, kind: () => kind, wind(x, z) { course.world.wind(x, height(x, z) + 2, z, seen.t, breeze); return breeze; }, tell(text, seconds) { advice = text; advised = seconds; }, others: () => mode === "together" ? company.fleet : [] });
 
   // --- From within -----------------------------------------------------------------------------
   const otherView = (): void => { if (flying && !afoot && !ui.sheetOpen && cockpit.has(kind)) { settings.inside = !settings.inside; save(settings); } };

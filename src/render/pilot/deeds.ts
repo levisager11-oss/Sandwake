@@ -7,8 +7,8 @@ import { ARMS, BEND, bendBack, BREAST, FACE, FOOT_TURN, GRIP, HIPS, HIPS_TURN, K
 import { near, settle, type Gait } from "./gait";
 
 const PI = Math.PI;
-/** "turn": stands at a wheel or a winch and turns it. "hold": holds something the size of a tile before the breast and looks at it. "embrace": puts the arms round whoever stands at `at`. "sit" may have something for the right hand to go to (`at`; `done`: how far it has got there, 0 to 1). */
-export type Deed = "none" | "mend" | "flare" | "wave" | "board" | "sit" | "lie" | "rise" | "turn" | "hold" | "embrace";
+/** "turn": stands at a wheel or a winch and turns it. "hold": holds something the size of a tile before the breast and looks at it. "embrace": puts the arms round whoever stands at `at`. "bears": the right hand is at `at`, the left one at `also`, under or round whatever they bear, whether they stand or walk; a hand over the head is open, as if it waved (`done`: how far the hands are there, 0 to 1; and from there to 2, how far what they bear lies on themselves: then they stand straight under it). "sit" may have something for the right hand to go to (`at`; `done`: how far it has got there, 0 to 1). */
+export type Deed = "none" | "mend" | "flare" | "wave" | "board" | "sit" | "lie" | "rise" | "turn" | "hold" | "embrace" | "bears";
 /** Those in which the feet do not walk. */
 export const WHOLE: ReadonlySet<Deed> = new Set(["board", "sit", "lie", "rise"]);
 
@@ -104,6 +104,19 @@ export function act(deed: Deed, done: number, g: Gait, w: Task, v: Pose, b: Bone
     const k = ease(0, 1, done), d = w.given ? clamp(Math.hypot(w.x, w.z), 0.30, 0.9) : 0.45, sway = 0.018 * Math.sin(t * 1.35 + g.dice), pat = 0.030 * bell(((t * 1.6 + g.dice) % 3 - 0.35) / 0.22);
     v[HIPS] += 0.03 * k + sway * 0.5; v[HIPS + 2] -= 0.02 * k; v[BREAST + 1] -= 0.15 * k; v[BREAST + 2] += 0.09 * k + sway; settle(v); v[FACE] = -0.34 * k; v[FACE + 1] = -0.20 * k; v[FACE + 2] = 0.20 * k + sway;
     const open = 1 - k; arm(v, 0, 0.115 + 0.30 * open, 1.440 - 0.05 * open - pat * 0.3, -d - 0.085 + 0.12 * open + pat, 0.95, 0.10, 0.10, 0.55, 0.45, 0.10); arm(v, 1, -0.095 - 0.32 * open, 1.190, -d - 0.105 + 0.14 * open, -1, -0.35, 0.10, 0.85, 0.30, 0.10); v[ARMS + SHRUG] = 0.10 * k; return;
+  }
+  if (deed === "bears") {
+    // It stoops for what lies low, more from the knees than from the back, and stretches for what is high.
+    const k = ease(0, 1, done), free = 1 - ease(1, 2, done), y = Math.min(w.y, w.ly), high = Math.max(w.y, w.ly), low = clamp((1.10 - y) / 0.75, 0, 1) * k * free, both = ease(1.45, 1.95, y) * k * free, far = clamp(-(w.z + w.lz) / 2 - 0.36, 0, 0.35) * k * free;
+    v[HIPS + 1] -= 0.34 * low * low + 0.05 * low; v[HIPS + 2] += 0.12 * low - 0.10 * far; v[HIPS_TURN + 1] -= 0.40 * low + 0.30 * far; v[BREAST + 1] -= 0.55 * low + 0.70 * far - 0.13 * both; v[BREAST] += 0.05 * Math.sin(t * 0.6) * (1 - g.going) + 1.1 * k * (Math.max(0, w.lx - 0.12) - Math.max(0, -w.x - 0.12)); settle(v); // (a hand that has to go across takes the shoulder along)
+    look(); v[FACE] *= 1 - low; v[FACE + 1] = mix(v[FACE + 1], -0.55 - 0.25 * low, Math.max(low, ease(0.30, 0.42, -(w.z + w.lz) / 2) * (1 - ease(1.2, 1.5, high)) * k)) + 0.45 * both;
+    bendBack(b, v); const kept = v.slice(ARMS, ARMS + 2 * LIMB);
+    for (const n of [0, 1] as const) {
+      // (Told is where the hand closes; the wrist is a hand's breadth nearer.)
+      const way = n ? -1 : 1, x = n ? w.lx : w.x, up = n ? w.ly : w.y, z = n ? w.lz : w.z; shoulder(b, n, 0, 0, S); const dx = x - S[0], dy = up - S[1], dz = z - S[2], l = Math.hypot(dx, dy, dz) || 1, q = 1 - 0.085 / l, over = ease(1.62, 1.80, up) * (1 - both), above = ease(1.30, 1.60, up);
+      arm(v, n, S[0] + dx * q, S[1] + dy * q, S[2] + dz * q, way * 0.9, mix(-0.75, -0.35, above), mix(0.40, -0.10, above), mix(mix(0.70, 0.30, above), -1.1, over), mix(0.30, 0.02, over), mix(0.62, 0.04, over)); v[ARMS + n * LIMB + SHRUG] = 0.10 * above;
+    }
+    for (let i = 0; i < 2 * LIMB; i++) v[ARMS + i] = kept[i] + (v[ARMS + i] - kept[i]) * k; return;
   }
   if (deed === "hold") {
     const breath = 0.005 * Math.sin(t * 1.6), tilt = 0.02 * Math.sin(t * 0.7); v[BREAST + 1] -= 0.05; v[FACE] = 0.06 * Math.sin(t * 0.5); v[FACE + 1] = -0.42; arm(v, 0, 0.168, HELD.y - 0.03 + breath + tilt, HELD.z + 0.06, 0.9, -0.8, 0.35, 0.62, 0.32, 0.55); arm(v, 1, -0.168, HELD.y - 0.03 + breath - tilt, HELD.z + 0.06, -0.9, -0.8, 0.35, 0.62, 0.32, 0.55); return;
