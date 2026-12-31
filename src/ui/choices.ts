@@ -34,7 +34,7 @@ export function createChoices(title: HTMLElement): Choices {
   /** Null: the plate is there again. */
   const looks = (c: Choice | null): void => { clearTimeout(since); title.classList.toggle("looks", !!c); if (!c) return; what.textContent = c.text; why.textContent = c.says ?? ""; since = setTimeout(() => looks(null), LOOKS); };
   // (Whoever goes on to another aircraft or another way, or opens anything, has seen enough.)
-  title.addEventListener("click", (e) => { if (!(e.target as Element).closest(".choices")) looks(null); });
+  title.addEventListener("click", (e) => { if (!e.composedPath().includes(row)) looks(null); }); // (The rounds are made anew with every touch: the one that was touched is no longer in there.)
   let whose = "";
   return {
     show(list) {
