@@ -3,7 +3,9 @@
 //
 // Every one in its own space: x to its right, y to where its back is, z towards its tail. A skull as that of a whale 180 m long, a joint for a body that is 1 m thick.
 
-const { abs, cos, hypot, max, min, sin } = Math;
+const { abs, cos, max, min, sin, sqrt } = Math;
+/** (Not that of `Math`: whoever stands among the bones asks for it some thousand times in a picture, and that one lays down a list for every answer, which is swept up later.) */
+export const hypot = (a: number, b: number, c = 0): number => sqrt(a * a + b * b + c * c);
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 /** The nearer of two, grown together over `k` metres; and the farther one, with an edge as round as that. */

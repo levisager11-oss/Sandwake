@@ -3,11 +3,11 @@
 import { heapUp, ROUND } from "./couriers";
 import { WIND } from "./dunes";
 import { bonesOf, driftsOf, gateOf, MIDDLE, SIZE, tuskOf, WHALES, type Block, type Drift, type Rod, type Sand, type Skeleton } from "./bones-form";
-import { HALL, SHAPES } from "./bones-shape";
+import { HALL, hypot, SHAPES } from "./bones-shape";
 import { noise } from "./noise";
 import type { Heap, Place } from "./places";
 
-const { abs, atan2, cos, hypot, max, min, PI, sin } = Math, TAU = PI * 2;
+const { abs, atan2, cos, max, min, PI, sin } = Math, TAU = PI * 2;
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -52,7 +52,10 @@ export function fromRod(rod: Rod, x: number, y: number, z: number): number {
 /** A place in the world of the graveyard in a bone's own space. */
 export const ownOf = (b: Block, x: number, y: number, z: number): [number, number, number] => { const p = x - b.o[0], q = y - b.o[1], r = z - b.o[2]; return [(p * b.x_[0] + q * b.x_[1] + r * b.x_[2]) / b.size[0], (p * b.y_[0] + q * b.y_[1] + r * b.y_[2]) / b.size[1], (p * b.z_[0] + q * b.z_[1] + r * b.z_[2]) / b.size[2]]; };
 export const outOf = (b: Block, x: number, y: number, z: number): [number, number, number] => { const p = x * b.size[0], q = y * b.size[1], r = z * b.size[2]; return [b.o[0] + b.x_[0] * p + b.y_[0] * q + b.z_[0] * r, b.o[1] + b.x_[1] * p + b.y_[1] * q + b.z_[1] * r, b.o[2] + b.x_[2] * p + b.y_[2] * q + b.z_[2] * r]; };
-export function fromBlock(b: Block, x: number, y: number, z: number): number { const [p, q, r] = ownOf(b, x, y, z); return SHAPES[b.shape].at(p, q, r) * min(b.size[0], b.size[1], b.size[2]); }
+export function fromBlock({ o, x_, y_, z_, size, shape }: Block, x: number, y: number, z: number): number {
+  // (As `ownOf`, but without its list: this is asked very often.)
+  const p = x - o[0], q = y - o[1], r = z - o[2]; return SHAPES[shape].at((p * x_[0] + q * x_[1] + r * x_[2]) / size[0], (p * y_[0] + q * y_[1] + r * y_[2]) / size[1], (p * z_[0] + q * z_[1] + r * z_[2]) / size[2]) * min(size[0], size[1], size[2]);
+}
 
 /** From farther off than this only the balls round the bones count, which never promise more room than there is (m). */
 const NEAR = 14;

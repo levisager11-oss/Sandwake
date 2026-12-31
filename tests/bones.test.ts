@@ -5,6 +5,10 @@ import { createFlight } from "../src/flight/flight";
 import { CRAFTS, SPECS, type Craft } from "../src/flight/spec";
 import { createBones, CLEARLY, FINELY, FINEST, PLAINLY } from "../src/render/bones";
 import { TALL, WIDE } from "../src/render/bones/cast";
+import { ballOf as hallAsBall } from "../src/render/bones/hall";
+import { SIDE, SOFTER } from "../src/render/bones/hall.glsl";
+import { sunAt } from "../src/render/light";
+import { HALL } from "../src/world/bones-shape";
 import { ballOf, build, missed, type Level } from "../src/render/bones/mesh";
 import { freeRun, runStep } from "../src/run/run";
 import { load } from "../src/ui/settings";
@@ -176,8 +180,15 @@ describe("the picture of it", () => {
   it("costs no more than it may: triangles, draw calls, points, pictures", () => {
     const sum = [0, 0, 0, 0]; for (const s of skeletons) for (const level of [0, 1, 2, 3] as Level[]) sum[level] += all(build(s.rods, s.blocks, ballOf([...s.rods, ...s.blocks]), own, level, 0)).triangles;
     expect(missed()).toBe(0); expect(sum[1]).toBeLessThan(125000); expect(sum[2]).toBeLessThan(60000); expect(sum[3]).toBeLessThan(40000);
-    // (Its three pictures with their smaller copies, and that of the shadows.)
-    for (const k of [0, 1, 2, 3]) expect((512 * 512 + 512 * 256 + 256 * 256) * 4 * 4 / 3 + WIDE[k] * TALL[k] * 2).toBeLessThan(4.1e6);
+    // (Its three pictures with their smaller copies, that of the shadows, and below it the light in the hall, drawn from a small one of a byte for each point.)
+    for (const k of [0, 1, 2, 3]) { expect(WIDE[k]).toBeGreaterThanOrEqual(SIDE * SOFTER); expect((512 * 512 + 512 * 256 + 256 * 256) * 4 * 4 / 3 + WIDE[k] * (TALL[k] + SIDE) * 2 + 256 * 256 * 4 / 3).toBeLessThan(4.6e6); }
+  });
+  it("knows the oldest skull's hall as a ball that looks at the sun, at every hour: along a ray nothing changes but how far one is", () => {
+    for (const hour of [6.6, 7, 11, 13, 17]) {
+      const lamp = sunAt(hour, new Vector3()), m = hallAsBall(skull, lamp, new Matrix4()), to = (x: number, y: number, z: number): Vector3 => new Vector3(...outOf(skull, x, y, z)).applyMatrix4(m);
+      expect(to(0, HALL.y, HALL.z).length()).toBeLessThan(1e-6); for (const [x, y, z] of [[HALL.a, 0, 0], [0, HALL.b, 0], [0, 0, HALL.c]]) expect(to(x, HALL.y + y, HALL.z + z).length()).toBeCloseTo(1, 6);
+      const p = new Vector3(...outOf(skull, 1, 1, 12)), a = p.clone().applyMatrix4(m), b = p.clone().addScaledVector(lamp, 3).applyMatrix4(m); expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(1e-6); expect(b.z - a.z).toBeGreaterThan(0.4);
+    }
   });
   it("has a number for each of the five levels of quality, and more on the higher ones", () => { for (const t of [FINELY, CLEARLY, PLAINLY, FINEST, WIDE, TALL]) { expect(t).toHaveLength(5); for (let k = 1; k < 5; k++) expect(t[k]).toBeGreaterThanOrEqual(t[k - 1]); } });
   it("is made while one is still kilometres away, a little in every picture; it is seen from afar, finely from near by, and forgotten far away", async () => {
