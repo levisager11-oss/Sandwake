@@ -676,7 +676,7 @@ Two real pages, later three, flew all of it together, over a net that was sixty 
 - **On the trader's deck a friend's aircraft stands with folded wings.** Their game knows of the ship, but the friend one flies on by oneself had only sand under it, far below, and spread its wings to fall.
 - **Whoever comes too late, or comes back with a new page, leaves the title** and looks on through a friend's eyes, as was meant from the start: they sat before the title with the word "Join" on it until the next haven, and after that as well if the friend stood on the table. Now this leg's haven, storm, ship and raiders are before them, and on the next leg they have an aircraft at a berth of their own.
 - **Whoever looks on presses nobody aside.** Their aircraft is where the friend's is, and the air between two friends pushes them apart: the friend could not land any more, and hung over the table.
-- **A trap also shuts when the one whose game moves the raiders has landed,** sits behind somebody or is in the whale.
+- **A trap also shuts when the one whose game moves the raiders has landed,** sits behind somebody or is in the whale. And if one of those two raiders comes down, it comes down in every game: it hung in the air for whoever only heard of it, for it had been taken for gone since it lay down to wait.
 - **The ship stays for whoever has crashed on this leg,** for they may see friends on it.
 - **The list in the haven says who is in the whale.** Whoever looks on chooses the eyes of somebody who is not.
 - **A lost load lies there for each of them,** as everything does that one finds on the way: whoever goes there has one. What a leg brings is divided among them anyhow.

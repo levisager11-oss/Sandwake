@@ -10,6 +10,7 @@ import { LEGS, sayRaider, sayWild, type Flying } from "./net/wild";
 import { become, down, fall, leave, PATIENCE, tell, type Hunter } from "./run/hunt";
 import { HOME, sight, whom, type Quarry } from "./run/prey";
 import { dared } from "./run/dares";
+import { lurks } from "./run/flares";
 import { DARTS, raidersOn, type Dart, type Pack, type Raid } from "./run/raiders";
 import { before, depth } from "./world/storm";
 
@@ -93,7 +94,7 @@ export function createHunts(o: { crew: Crew; course: Course; flight(): Flight })
     const { told, ago, at, from } = p.wild!; taken.set(p.id, at);
     if (told.leg !== leg() % LEGS) return;
     for (const r of told.raiders) {
-      const h = raid!.raiders[r.i] as Hunter | undefined, right = mover(r.i) === p.id; if (!h || !right && !(h.told && voice[r.i] === p.id)) continue;
+      const h = raid!.raiders[r.i] as Hunter | undefined, right = mover(r.i) === p.id; if (r.mood === 0 && lurks(raid!)) continue; /* (That is one of those that circled there before the trap was laid: the other game is a moment behind.) */ if (!h || !right && !(h.told && voice[r.i] === p.id)) continue;
       const was = h.mood; if (!h.told) { quits(h); h.told = h.loose = true; h.sees = false; shades[r.i].begin(before0); }
       voice[r.i] = p.id; shades[r.i].hear(r, from, ago + now - at, now);
       if (h.mood !== was) { if (was === "circles" && h.mood !== "leaves" && h.mood !== "falls") tell(raid!, p.id === carried ? "seen" : "horn", h.f, 0.7); else if (h.mood === "leaves") tell(raid!, p.id === carried ? "leaves" : "horn", h.f, 0.4); }
@@ -142,7 +143,7 @@ export function createHunts(o: { crew: Crew; course: Course; flight(): Flight })
       raid.raiders.forEach((r, i) => { if (crew.me && mover(i) === crew.me) mine(r as Hunter, i, !prey(i)); });
       for (const p of crew.people.values()) if (!p.me && p.wild && p.wild.at !== taken.get(p.id)) hear(p, now);
       raid.raiders.forEach((r, i) => {
-        const h = r as Hunter; if (h.done && !over[i]) over[i] = now;
+        const h = r as Hunter; if (!h.done) over[i] = 0; else if (!over[i]) over[i] = now; /* (Those that lie in wait are as good as gone until they come: see `lay` in run/flares.ts.) */
         if (h.struck && !(struck >> i & 1)) { struck |= 1 << i; shades[i].fall(now); }
         if (!h.told) return;
         h.other = !prey(i) || prey(i) !== crew.me && prey(i) !== carrier; if (shades[i].step(now)) down(raid!, h);
