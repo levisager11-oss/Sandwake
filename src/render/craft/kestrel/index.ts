@@ -45,7 +45,7 @@ export const KESTREL_KIT: Kit = {
     { kind: "cable", joint: HEAD, path: along(FORM, [-1.6, -1.3], [-0.72, -1.15], 0.035, LINKS), out: [-0.9, 0.4, 0], long: 0.9, thick: 0.014 },
   ],
   hitches: hitches(FORM, [[-2.05, Math.PI], [1.92, Math.PI], [-0.5, 2.25]], 0.03),
-  pillion: PILLION, pet: { z: 0.62, behind: 1.7, k: 0.92, top: (z) => section(z).top },
+  pillion: PILLION, saddle: { z: 0.62, behind: 1.7, k: 1.1, top: (z) => section(z).top },
   lid: LID, deep: 0.45, grain: "horn",
   seen: 0.038, away: 8.6,
   reach: { x: 6.3, low: -1.5, high: 1.4, front: -2.8, rear: 4.7 },

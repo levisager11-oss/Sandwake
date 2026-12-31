@@ -47,7 +47,7 @@ export const FULMAR_KIT: Kit = {
     { kind: "cable", joint: HEAD, path: along(FORM, [-1.95, -1.3], [-1.02, -1.15], 0.03, LINKS), out: [-0.9, 0.4, 0], long: 1.1, thick: 0.016 },
   ],
   hitches: hitches(FORM, [[-2.7, Math.PI], [3.05, Math.PI], [-0.68, 2.2]], 0.02),
-  pillion: PILLION, pet: { z: 0.8, behind: 1.95, k: 1, top: (z) => section(z).top },
+  pillion: PILLION, saddle: { z: 0.8, behind: 1.95, k: 1.2, top: (z) => section(z).top },
   lid: LID, deep: 0.5, grain: "horn",
   seen: 0.055, away: 13,
   reach: { x: 12.6, low: -3, high: 2.4, front: -3.8, rear: 5.4 },

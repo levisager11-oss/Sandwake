@@ -19,6 +19,7 @@ import { climbing, foothold, wayUp } from "./run/climb";
 import { become, BEHIND, comesHome, holds, homeStep, strandedAt, strandedStep, WAVES, type Homecoming, type Hull, type Mood, type Stranded } from "./run/stranded";
 import { LIFTS, SLOW } from "./run/together";
 import type { Solid, Step, Walker } from "./walk/walker";
+import type { Animal } from "./animal";
 import { createWitness, type View } from "./witness";
 import type { Haven } from "./world/havens";
 import { floorAt } from "./world/lands";
@@ -75,6 +76,7 @@ export function createStrangers(o: {
   /** The hands of the pilot: whoever wants to fly on does not have to look. */ input?: Parameters<typeof createWitness>[0]["input"];
   /** The others of a group. */
   others?(): readonly Other[]; /** A friend sits behind oneself. */ taken?(): boolean; /** One's own place in the group (9: there is none). */ seat?(): number; /** One sits at one's own stick: one's aircraft is not lost, and one is not on a friend's second seat. */ flies?(): boolean;
+  /** What else the camera that looks on may show, if there is nothing of theirs; it is told where that stands now. */ more?: Animal["films"];
 }): Strangers {
   const { stage, course } = o, signs = createSigns(stage), berth: Berth = { hip: new Vector3(), eye: new Vector3(), boots: [new Vector3(), new Vector3()], grips: [new Vector3(), new Vector3()], lean: 0 };
   let of: object | null = null, looking: Generator<undefined, void> | null = null, way: Line | null = null, s: Stranded | null = null, call: Call | null = null, trap: Trap | null = null, carrier = "", doubt = 0, trodden = false, brought = false, stood: Call | null = null;
@@ -169,7 +171,7 @@ export function createStrangers(o: {
       chase.gentle = chase.calm; chase.glanceX = Math.max(-most, Math.min(most, aside * (stands ? 1 : 0.6))) / (inside ? 1.9 : 1); chase.glanceY = Math.max(-0.2, Math.min(0.32, up)) * (stands ? 1 : 0.4) / (inside ? 1.6 : 1); if (stands && !inside) chase.round = 0.88;
     },
     get filmed() { return witness.on; },
-    /* (Nobody looks at where somebody would be who is not made yet.) */ films: (v) => witness.films(v, { s: carrier || !figures ? null : s, home: home && !home.by && figures ? home : null, hull: mine, seat: () => Math.abs(berth.hip.y - o.seen().y) < 4 ? berth.hip.y : o.seen().y, figure: o.seen().t - climbs.at < 0.2 ? climbs : null }),
+    /* (Nobody looks at where somebody would be who is not made yet.) */ films: (v) => witness.films(v, { s: carrier || !figures ? null : s, home: home && !home.by && figures ? home : null, hull: mine, seat: () => Math.abs(berth.hip.y - o.seen().y) < 4 ? berth.hip.y : o.seen().y, figure: o.seen().t - climbs.at < 0.2 ? climbs : null, more: o.more?.(witness.at) }),
     solid(at) { const out = (x: number, z: number, r: number): void => { const dx = at.x - x, dz = at.z - z, d = Math.hypot(dx, dz) || 1e-6; if (d < r) { at.x = x + dx / d * r; at.z = z + dz / d * r; } }; if (s && s.mood !== "rides" && s.mood !== "boards") out(s.w.x, s.w.z, 0.55); if (home) for (const p of [home.c.one, home.c.kin]) if (p.mood !== "gone") out(p.w.x, p.w.z, 0.55); if (fire) out(fire.x, fire.z, 0.62); },
     frame(dt) {
       const { run } = course, leg = o.on() ? course.leg : null;

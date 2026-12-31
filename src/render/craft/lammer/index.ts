@@ -47,7 +47,7 @@ export const LAMMER_KIT: Kit = {
     { kind: "cable", joint: BODY, path: along(FORM, [-1.0, -2.7], [0.3, -2.92], 0.09, LINKS), out: [-0.7, -0.7, 0], long: 1.6, thick: 0.024 },
   ],
   hitches: hitches(FORM, [[-4.12, Math.PI], [4.9, Math.PI], [-1.05, 2.3]], 0.05),
-  pillion: PILLION, pet: { z: 0.55, behind: 2.1, k: 1.5, top: (z) => section(z).top },
+  pillion: PILLION, saddle: { z: 0.55, behind: 2.1, k: 1.8, top: (z) => section(z).top },
   lid: LID, deep: 0.6, grain: "horn",
   seen: 0.064, away: 14,
   reach: { x: 13.4, low: -3.6, high: 2, front: -5.3, rear: 9.4 },

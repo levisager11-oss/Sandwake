@@ -7,7 +7,6 @@ import type { SorePlan } from "./harm";
 import type { Hitch } from "./hitch";
 import type { Softness } from "./life";
 import type { Painted } from "./paint";
-import type { PetPlan } from "./pet";
 import type { PillionPlan } from "./pillion";
 import type { Sits } from "./rest";
 import type { SailId } from "./sails";
@@ -67,8 +66,10 @@ export interface Kit {
   behind?: readonly [number, number];
   /** Rings to tie it down by: nose, tail, right and left flank. */
   hitches?: readonly Hitch[];
-  /** The second seat, and the basket with the animal. */
-  pillion?: PillionPlan; pet?: PetPlan;
+  /** The second seat. */
+  pillion?: PillionPlan;
+  /** Where a basket with an animal stands on its back (render/calf): so far to the rear (m), and there while somebody sits behind the pilot; how large it is beside what arms can hold; and how high the hull is there. */
+  saddle?: { z: number; behind: number; k: number; top(z: number): number };
   /** The plain material whose fibres or scratches the hull shows from close by. */
   grain?: CellName;
   /** How it settles on the sand. Without it, it stays on its legs. */
