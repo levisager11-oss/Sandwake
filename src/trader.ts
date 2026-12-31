@@ -17,7 +17,7 @@ import { createTraderModel, SEEN, type TraderModel } from "./render/trader";
 import type { Afoot } from "./run/afoot";
 import { createShip, type Ship } from "./run/aboard";
 import { helmOf, newDeckLife, voiceOn, type DeckLife, type Stands } from "./run/deckfolk";
-import { EASES, errandStep, holdsBack, meetsIn, newErrand, type Errand } from "./run/goods";
+import { EASES, errandStep, holdsBack, newErrand, type Errand } from "./run/goods";
 import { ROPES } from "./run/moor";
 import { comesOn, crossing, roaming, waitsFor } from "./run/passage";
 import type { Run } from "./run/run";
@@ -70,7 +70,7 @@ export interface Trader {
   beside(seen: Flight, high?: boolean): Flight;
   /** Keeps a rope's end on deck. */
   inboard(at: { x: number; y: number; z: number }): void;
-  /** To where one is led before the haven, as long as one has goods for the ship on board and can still get there: to where one meets it, and once one stands on it to the trader's table. How far that is, and how far it lies from the haven (m); null: straight on to the haven. `on`: one is on foot. */
+  /** To where one is led before the haven, as long as one has goods for the ship on board and can still get there: to the ship, and once one stands on it to the trader's table. How far that is, and how far it lies from the haven (m); null: straight on to the haven. `on`: one is on foot. */
   leads(seen: Flight, on: { x: number; y: number; z: number } | null): Led | null;
   /** The storm holds back, for one is just bringing it what it needs. */
   readonly fetches: boolean;
@@ -105,7 +105,7 @@ export function createTrader(o: {
   let model: TraderModel | null = null, ready = false, asked = false, ship: Ship | null = null, there = 0, gone: Ship | null = null, life: DeckLife | null = null, lit = 1, level = o.level;
   let run: Run | null = null, work: Generator<undefined, Passage | null> | null = null, ahead: Generator<undefined, void> | null = null, aheadTo = 0, waits = 0, many = 0, seed = 0, traded = false, greets = 0, empty = 0, moved = 0, ties = 0, hinted = false, stormed = false, next = 0;
   /** One has set out with goods for the ship; for how long they have been handed over (s, -1: they have not); the storm holds back. */
-  let errand: Errand | null = null, gave = -1, eases = false; const led: Led = { x: 0, y: 0, z: 0, name: "", far: 0, left: 0 }, meets = newShipPose(), goods = (): boolean => !!ship && !!errand && course.freight?.task.type === "ship" && !course.run.end;
+  let errand: Errand | null = null, gave = -1, eases = false; const led: Led = { x: 0, y: 0, z: 0, name: "", far: 0, left: 0 }, goods = (): boolean => !!ship && !!errand && course.freight?.task.type === "ship" && !course.run.end;
   const lamp = new Mesh(new SphereGeometry(0.075, 10, 8), new MeshBasicMaterial({ color: new Color(7, 3.7, 1.25) })); lamp.visible = false; lamp.frustumCulled = false;
   const mine = (id: WareId): boolean => !!course.journey.wares?.includes(id);
 
@@ -198,9 +198,10 @@ export function createTrader(o: {
     inboard(p) { if (!ship) return; ship.into(p.x, p.y, p.z, spot); const w = DECK.wide / 2 - 0.25, l = DECK.long / 2 - 0.25; ship.outof(Math.min(w, Math.max(-w, spot.x)), 0, Math.min(l, Math.max(-l, spot.z)), spot); p.x = spot.x; p.y = spot.y; p.z = spot.z; },
     get fetches() { return eases; },
     leads(seen, on) {
-      if (!ship || !errand || errand.missed || !goods()) return null; const { goal } = course.run, stands = trader.holds(seen);
-      if (stands) { ship.outof(TABLE.x, 0, TABLE.z, spot); led.x = spot.x; led.y = spot.y + OVER; led.z = spot.z; led.name = T.toTable; const at = on ?? seen; led.far = Math.hypot(led.x - at.x, led.z - at.z); }
-      else { meetsIn(ship.line, ship.since, seen, meets); led.x = meets.x; led.y = meets.y + MARK; led.z = meets.z; led.name = T.theShip; led.far = Math.hypot(led.x - seen.x, led.z - seen.z); }
+      if (!ship || !errand || errand.missed || !goods()) return null; const { goal } = course.run, { at: q } = ship;
+      if (trader.holds(seen)) { ship.outof(TABLE.x, 0, TABLE.z, spot); led.x = spot.x; led.y = spot.y + OVER; led.z = spot.z; led.name = T.toTable; const at = on ?? seen; led.far = Math.hypot(led.x - at.x, led.z - at.z); }
+      // (To the ship itself, and not to where one will meet it: that is two seconds in a hundred quicker, but then the mark hangs in the empty air beside a ship that one sees from five kilometres off.)
+      else { led.x = q.x; led.y = q.y + MARK; led.z = q.z; led.name = T.theShip; led.far = Math.hypot(led.x - seen.x, led.z - seen.z); }
       led.left = Math.hypot(led.x - goal.x, led.z - goal.z); return led;
     },
     offer(at) {

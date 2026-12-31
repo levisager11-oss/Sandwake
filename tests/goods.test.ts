@@ -9,7 +9,7 @@ import { TALK } from "../src/net/word";
 import { newWalker, type Walker } from "../src/walk/walker";
 import type { Afoot } from "../src/run/afoot";
 import { DARES, hasten } from "../src/run/dares";
-import { crossesAt, EASES, errandStep, holdsBack, meetsIn, newErrand } from "../src/run/goods";
+import { crossesAt, EASES, errandStep, holdsBack, newErrand } from "../src/run/goods";
 import { brings, fitted, MISSED, newJourney, offered, onDeck, wayOf, type Danger, type Offer, type Way } from "../src/run/journey";
 import { comesOn, meetsOn, meetsSoon } from "../src/run/passage";
 import { advance, fresh as facts, meet, setOff } from "../src/run/together";
@@ -92,10 +92,6 @@ describe("the line it comes along", () => {
 
 describe("where one is led", () => {
   const { way, from, to } = shipWay(9), line = lineOf(way), fly = (x: number, z: number, t: number, vx = 0, vz = 0): Pick<Flight, "x" | "y" | "z" | "vx" | "vz" | "t"> => ({ x, z, y: 200, vx, vz, t });
-  it("is where the ship will be: whoever flies there at an ordinary pace meets it without a bend, and near by it is the ship itself", () => {
-    for (const pace of [36, 42, 50]) { const f = fly(from.x, from.z, 100), at = newShipPose(), s = newShipPose(), first = { ...meetsIn(line, 100, f, at) }; let bent = 0, far = 1e9; for (let n = 0; n < 400 * 4 && far > 60; n++) { meetsIn(line, 100, f, at); const a = Math.atan2(at.x - f.x, -(at.z - f.z)); far = Math.hypot(shipAt(line, f.t - 100, s).x - f.x, s.z - f.z); if (far > 900) bent = Math.max(bent, Math.hypot(at.x - first.x, at.z - first.z)); f.x += Math.sin(a) * pace / 4; f.z -= Math.cos(a) * pace / 4; f.t += 0.25; } expect(far).toBeLessThan(61); expect(bent, pace + " m/s").toBeLessThan(400); }
-    const s = shipAt(line, 90, newShipPose()), at = meetsIn(line, 0, fly(s.x + 150, s.z, 90), newShipPose()); expect(Math.hypot(at.x - s.x, at.z - s.z)).toBeLessThan(1);
-  });
   it("is the haven again for whoever has flown past and does not turn round, and the ship after all for whoever does", () => {
     const e = newErrand(), a = Math.atan2(to.x - from.x, -(to.z - from.z)), ux = Math.sin(a), uz = -Math.cos(a), f = fly(from.x, from.z, 0, ux * 42, uz * 42), s = newShipPose(); let past = -1, gone = -1;
     for (; f.t < 230; f.t += 0.1) { f.x += f.vx * 0.1; f.z += f.vz * 0.1; shipAt(line, f.t, s); errandStep(e, s, f, to, null, 0.1); const d = Math.hypot(s.x - f.x, s.z - f.z); if (past < 0 && d > 600 && (s.x - f.x) * ux + (s.z - f.z) * uz < 0) past = f.t; if (e.missed) { gone = f.t; break; } }
@@ -106,7 +102,7 @@ describe("where one is led", () => {
     const s = shipAt(line, 120, newShipPose()), h = 1, over = (d: number) => ({ x: s.x + Math.sin(h) * d, z: s.z - Math.cos(h) * d, heading: h }), f = fly(s.x + Math.sin(h) * 2500, s.z - Math.cos(h) * 2500, 120, 0, 0), told = (storm: ReturnType<typeof over>, at = f): boolean => { const e = newErrand(); f.vx = s.x - f.x; f.vz = s.z - f.z; for (let n = 0; n < 100; n++) errandStep(e, s, at, to, storm, 0.1); return e.missed; };
     expect(told(over(-900))).toBe(false); expect(told(over(900))).toBe(true); expect(told(over(900), fly(s.x + 5, s.z, 120))).toBe(false);
   });
-  it("the storm holds back near the ship and on its deck, and nowhere else", () => { expect(holdsBack({ x: 0, z: 0 }, { x: 300, z: 0 }, false)).toBe(true); expect(holdsBack({ x: 0, z: 0 }, { x: 900, z: 0 }, false)).toBe(false); expect(holdsBack({ x: 0, z: 0 }, { x: 900, z: 0 }, true)).toBe(true); expect(EASES).toBeLessThan(0.5); });
+  it("the storm holds back near the ship and on its deck, and nowhere else, nor for whoever flies through under it", () => { const at = { x: 0, y: 200, z: 0 }; expect(holdsBack(at, { x: 300, y: 230, z: 0 }, false)).toBe(true); expect(holdsBack(at, { x: 300, y: 80, z: 0 }, false)).toBe(false); expect(holdsBack(at, { x: 900, y: 230, z: 0 }, false)).toBe(false); expect(holdsBack(at, { x: 900, y: 0, z: 0 }, true)).toBe(true); expect(EASES).toBeLessThan(0.5); });
 });
 
 // --- With the course and the ship as the game has them, without a screen ------------------------
@@ -149,7 +145,7 @@ describe("the ship that a way has promised", () => {
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
   it("comes with the leg, along the line of the card, and one is led to it and told once", () => {
-    const g = game("heron"), { way } = g.course; g.run(0.1); expect(g.trader.ship).not.toBeNull(); expect(g.trader.ship!.line).toBe(lineOf(way!)); const led = { ...g.trader.leads(g.f, null)! }; expect(led.name).toBe(T.theShip); expect(led.far).toBeGreaterThan(1000); expect(led.left).toBeLessThan(way!.far);
+    const g = game("heron"), { way } = g.course; g.run(0.1); expect(g.trader.ship).not.toBeNull(); expect(g.trader.ship!.line).toBe(lineOf(way!)); const led = { ...g.trader.leads(g.f, null)! }; expect(led.name).toBe(T.theShip); /* (Over the ship itself.) */ expect(Math.hypot(led.x - g.trader.ship!.at.x, led.z - g.trader.ship!.at.z)).toBeLessThan(1e-6); expect(led.far).toBeGreaterThan(1000); expect(led.left).toBeLessThan(way!.far);
     g.run(6, { beat: 1, y: 0.2 }); expect(g.told).toEqual([T.shipCrosses]); expect(g.course.journey.cargo).toBe(way!.cargo); expect(g.course.freight!.cargo).toBe(way!.cargo);
   });
   it("takes what one has brought at the trader's table, pays there and then, and once: not again on deck, nor at the haven; and the aircraft is lighter from then on", () => {

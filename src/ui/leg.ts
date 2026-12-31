@@ -11,6 +11,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = "
   return e;
 }
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
+/** So near what one is led to before the haven there is no need of a mark over it any more (m). */
+const SEEN = 200;
 const far = (m: number): string => m >= 1000 ? (m / 1000).toFixed(1) + " " + T.km : Math.round(m / 10) * 10 + " " + T.m;
 
 export interface LegUi {
@@ -57,7 +59,7 @@ export function createLegUi(root: HTMLElement): LegUi {
   return {
     frame(run, x, y, front, name, alone, first = null) {
       const on = !!run && !run.end;
-      line.classList.toggle("on", on); goal.classList.toggle("on", alone !== undefined || on && run.left > 700);
+      line.classList.toggle("on", on); goal.classList.toggle("on", alone !== undefined || on && (first ? first.far > SEEN : run.left > 700));
       times.classList.toggle("on", on && run.score.times > 1.04);
       const hull = run && !run.end ? Math.round(run.hull * 25) / 25 : 1;
       if (hull !== shownHull) {

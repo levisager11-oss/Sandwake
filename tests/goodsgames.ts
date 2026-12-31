@@ -6,7 +6,7 @@ import { SPECS, type Craft } from "../src/flight/spec";
 import { createShip, type Ship } from "../src/run/aboard";
 import { LASTS, WAITS } from "../src/run/afoot";
 import { dared, DARES, hasten } from "../src/run/dares";
-import { EASES, errandStep, holdsBack, meetsIn, newErrand } from "../src/run/goods";
+import { EASES, errandStep, holdsBack, newErrand } from "../src/run/goods";
 import { fitted, gap, haste, launch, leading, newJourney, rough, wayOf, type Danger, type Way } from "../src/run/journey";
 import { newRaid, raidersOn, raidStep } from "../src/run/raiders";
 import { newRun, runStep, standStep, type Run } from "../src/run/run";
@@ -15,19 +15,20 @@ import { havensNear } from "../src/world/havens";
 import { rand2 } from "../src/world/noise";
 import { nearestStone } from "../src/world/places";
 import type { Near } from "../src/world/rocks";
-import { DECK, newShipPose, planeAt, type Passage } from "../src/world/ship-way";
+import { DECK, planeAt, type Passage } from "../src/world/ship-way";
 import { lead, PACE as STORM } from "../src/world/storm";
 import { middling } from "./waygames";
 
 const DT = 1 / 120, near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null }, clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v)), turned = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 /** Up to the ship: round what stands in the way as everybody, but climbing; near by towards its deck and a beat while one is too low, and quiet hands once it is under one. (As in aboard.test.ts.) Like the pilot of waygames.ts they look the wrong way for some seconds now and then. */
 function upTo(seed: number): (f: Flight, r: Run, ship: Ship) => Controls {
-  const c: Controls = { x: 0, y: 0, beat: 0, fold: 0 }, at = newShipPose(); let resting = false, aside = 0, left = 0, n = 0, wake = 20 + 40 * rand2(seed, 1, 910);
+  const c: Controls = { x: 0, y: 0, beat: 0, fold: 0 }; let resting = false, aside = 0, left = 0, n = 0, wake = 20 + 40 * rand2(seed, 1, 910);
   return (f, r, ship) => {
     c.x = c.y = c.beat = c.fold = 0; c.pulls = undefined; if (f.strain > 0.75) resting = true; else if (f.strain < 0.3) resting = false; if (f.onSand) return c;
     const s = ship.to(f.t), dx0 = s.x - f.x, dz0 = s.z - f.z, sn = Math.sin(s.way), cs = Math.cos(s.way), up = f.y - f.spec.stand - s.y - planeAt(s, -dx0, -dz0), ahead = -dx0 * sn + dz0 * cs, right = -dx0 * cs - dz0 * sn, far0 = Math.hypot(dx0, dz0);
     if (Math.abs(ahead) < DECK.long / 2 && Math.abs(right) < DECK.wide / 2 && up > -1) return c;
-    meetsIn(ship.line, ship.since, f, at); const near0 = far0 < 420, dx = near0 ? s.x + s.vx * 2 - f.x : at.x - f.x, dz = near0 ? s.z + s.vz * 2 - f.z : at.z - f.z, far = Math.hypot(dx, dz); ship.to(f.t);
+    // (Towards the ship as they see it, near by a little before it.)
+    const near0 = far0 < 420, dx = near0 ? dx0 + s.vx * 2 : dx0, dz = near0 ? dz0 + s.vz * 2 : dz0, far = Math.hypot(dx, dz);
     if ((left -= DT) <= 0 && (wake -= DT) <= 0) { n++; left = 4 + 5 * rand2(seed, n, 911); wake = 30 + 50 * rand2(seed, n, 912); aside = (rand2(seed, n, 913) < 0.5 ? -1 : 1) * (0.6 + 0.7 * rand2(seed, n, 914)); }
     const to = Math.atan2(dx, -dz) + (left > 0 && far > 900 ? aside : 0) + (far > 900 ? 0.3 * Math.sin(f.t * 0.23 + seed) : 0);
     if (near0) { c.x = clamp(1.4 * turned(to - f.heading), -1, 1); if (up < far * 0.08 && !f.seized) { c.beat = 1; c.y = 0.25; } else if (up > far * 0.1) c.y = -0.2; return c; }
