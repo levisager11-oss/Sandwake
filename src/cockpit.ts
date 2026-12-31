@@ -47,7 +47,7 @@ export function createCockpit(renderer: WebGLRenderer): Cockpit {
   let kind: Craft | null = null, cabin: Cabin | null = null, coming: ComingCabin | null = null, home: CraftModel | null = null, inside = false, blink = 0;
   const body = new Quaternion(), lean = new Euler(0, 0, 0, "YXZ"), nod = new Quaternion(), back = new Quaternion();
   const head = new Vector3(), pace = new Vector3(), want = new Vector3(), pull = new Vector3(0, -1, 0), felt = new Vector3(0, -1, 0), was = new Vector3();
-  let known = false, yaw = 0, level = 0;
+  let known = false, yaw = 0, level = 0, leans = 0;
   const readings: Readings = { speed: 0, high: 0, strain: 0, seized: false, ahead: Infinity, inside: 0, goal: 0, way: 0, lock: 0, darts: 0, x: 0, y: 0, beat: 0, fold: 0, power: 0, phase: 0, pull: felt, dark: 0, tremble: 0, t: 0 };
 
   function step(into: boolean, model: CraftModel): void {
@@ -82,7 +82,7 @@ export function createCockpit(renderer: WebGLRenderer): Cockpit {
       const at = stance(s);
       lean.set(at.pitch, -s.heading, -s.roll); body.setFromEuler(lean); back.copy(body).invert();
       // What one feels: the weight, and against it every change of speed.
-      if (!known) { was.set(s.vx, s.vy, s.vz); head.set(0, 0, 0); pace.set(0, 0, 0); pull.set(0, -1, 0); known = true; yaw = level = 0; }
+      if (!known) { was.set(s.vx, s.vy, s.vz); head.set(0, 0, 0); pace.set(0, 0, 0); pull.set(0, -1, 0); known = true; yaw = level = leans = 0; }
       if (dt > 0) {
         want.set(-(s.vx - was.x) / dt / G, -1 - (s.vy - was.y) / dt / G, -(s.vz - was.z) / dt / G).clampLength(0, 7);
         was.set(s.vx, s.vy, s.vz);
@@ -97,9 +97,11 @@ export function createCockpit(renderer: WebGLRenderer): Cockpit {
       yaw += (clamp(s.headingRate * 0.2, -0.2, 0.2) * give - yaw) * ease;
       // It keeps itself a little more upright than the aircraft is.
       level += ((calm ? 0.42 : 0.13) * clamp(s.roll, -1.2, 1.2) - level) * ease;
+      // (Leaning out over the edge, to see what is below: a little up, and as far aside as one's shoulder goes.)
+      leans += ((calm ? 0 : chase.leans) - leans) * (1 - Math.exp(-(Math.abs(chase.leans) > Math.abs(leans) ? 3.4 : 1.8) * dt));
       const { at: seat, look, group } = cabin!;
       group.position.set(seat[0], seat[1], seat[2]);
-      eye.set(seat[0] + head.x, seat[1] + head.y, seat[2] + head.z).applyQuaternion(body);
+      eye.set(seat[0] + head.x + 0.44 * leans, seat[1] + head.y + 0.13 * Math.abs(leans), seat[2] + head.z - 0.05 * Math.abs(leans)).applyQuaternion(body);
       eye.x += s.x; eye.y += s.y + at.rise; eye.z += s.z;
       // (Standing still in the air the aircraft hangs with its nose up. The head does not: it looks down to where one could land.)
       const down = s.hang * (0.9 * clamp(at.pitch, -0.1, 0.65) + 0.13);

@@ -31,6 +31,8 @@ export interface Chase extends Shake {
   glanceX: number; glanceY: number; lookX: number; lookY: number;
   /** How much of that turning takes the camera round the aircraft instead of turning it on the spot, 0 to 1: so one sees what is behind and still has one's own aircraft before one. */
   round: number;
+  /** Only from the seat: how far the pilot leans out over the edge to look down, -1 to the left to 1 to the right. */
+  leans: number;
   /** No leaning and no shaking, for those who get sick from it. */
   calm: boolean;
   /** Something has struck the aircraft, 0 to 1. */
@@ -62,7 +64,7 @@ export function createChase(): Chase {
   };
 
   const c: Chase = {
-    x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, look: 0, fov: 62, distance: 1, quick: 1, calm: false, storm: 0, glass: 0, hangs: 0, aim: null, glanceX: 0, glanceY: 0, lookX: 0, lookY: 0, round: 0,
+    x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, look: 0, fov: 62, distance: 1, quick: 1, calm: false, storm: 0, glass: 0, hangs: 0, aim: null, glanceX: 0, glanceY: 0, lookX: 0, lookY: 0, round: 0, leans: 0,
     shakeX: 0, shakeY: 0, shakeR: 0,
 
     jolt(hard) { blow = Math.min(1.4, blow + hard); },

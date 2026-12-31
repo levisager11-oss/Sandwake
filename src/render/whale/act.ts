@@ -37,7 +37,7 @@ export function createAct(dust: Billows, pours: Pours): Act {
   }
   let falls = 0;
   return {
-    hail(f, much, dt) { falls += dt * 46 * much * (0.4 + 0.6 * dust.share); while (falls >= 1) { falls--; const l = Math.hypot(f.vx, f.vy, f.vz) || 1, on = some(6, 26), a = some(0, 2 * PI), r = some(2, 9); dust.puff(f.x + f.vx / l * on + cos(a) * r, f.y + some(-4, 7), f.z + f.vz / l * on + sin(a) * r, f.vx * 0.45 + some(-4, 4), f.vy * 0.4 + some(-9, 5), f.vz * 0.45 + some(-4, 4), some(0.5, 1.6), some(1.5, 5), some(0.22, 0.5) * much, some(0.5, 1.3), some(0.1, 0.5)); } },
+    hail(f, much, dt) { falls += dt * 80 * much * (0.4 + 0.6 * dust.share); while (falls >= 1) { falls--; const l = Math.hypot(f.vx, f.vy, f.vz) || 1, on = some(6, 26), a = some(0, 2 * PI), r = some(2, 9); dust.puff(f.x + f.vx / l * on + cos(a) * r, f.y + some(-4, 7), f.z + f.vz / l * on + sin(a) * r, f.vx * 0.45 + some(-4, 4), f.vy * 0.4 + some(-9, 5), f.vz * 0.45 + some(-4, 4), some(0.6, 1.8), some(2, 6), some(0.35, 0.75) * much, some(0.5, 1.4), some(0.1, 0.5)); } },
     fountain(x, y, z, hard, t, origin, ground) { pours.bursts(x, y, z, 0, 0, 0.5 + 0.7 * hard, t, origin, ground); for (let k = many(80 * hard + 20); k > 0; k--) { const a = some(0, 2 * PI), v = some(0, 5) * max(1, hard), up = some(10, 42) * (0.4 + 0.6 * hard); dust.puff(x + some(-2, 2), y + some(0, 2), z + some(-2, 2), sin(a) * v, up, -cos(a) * v, some(1, 2.5), some(6, 15), some(0.5, 0.9), some(4, 14), some(0.2, 0.7)); } },
     step(m, b, t, dt, origin, ground) {
       const l = m.leap, now = m.been - (l?.swells ?? 0); if (mood !== m.mood) { mood = m.mood; was = now; owed = 0; up = false; } if (dt <= 0) return;

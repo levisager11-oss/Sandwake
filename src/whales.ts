@@ -41,7 +41,7 @@ export interface Whales {
   /** The moment this picture shows; and, once the camera has its place, the picture. */ picture(back: number): void; show(dt: number): void;
   /** Whether one can walk on it there: 1, one does not slide; 0: it is not under one's feet. */ firm(x: number, z: number, y: number): number;
   /** It has closed its mouth on one: from in there one looks out, as long as there is anything to be seen. After the camera has found its place, before that is used. */ gullet(chase: { x: number; y: number; z: number; heading: number; look: number; roll: number; lookX: number; lookY: number }): void;
-  /** The view goes a little after it. */ glance(chase: { x: number; y: number; z: number; heading: number; look: number; glanceX: number; glanceY: number; lookX: number; round: number }, cabin: boolean): void;
+  /** The view goes a little after it. */ glance(chase: { x: number; y: number; z: number; heading: number; look: number; glanceX: number; glanceY: number; lookX: number; round: number; leans: number }, cabin: boolean): void;
   /** What is heard of it; null: nothing. */ heard(at: { x: number; y: number; z: number; heading: number }): WhaleHeard | null;
   /** Share of the sun's light that gets past it to an aircraft, and past the sand that hangs round it. */ shade(x: number, y: number, z: number): number;
   /** So much of the sand it throws up strikes one's own aircraft just now, 0 to 1: it darkens the sky, rattles on the glass, and shakes one. */ readonly pelts: number;
@@ -147,7 +147,7 @@ export function createWhales(o: {
     },
     firm(x, z, y) { if (!solid.lies) return 0; const { y: top } = standOn(solid, x, z, stand); if (!(y > top - 1.4)) return 0; const e = 0.5, a = standOn(solid, x + e, z, two).y, b = standOn(solid, x - e, z, two).y, c = standOn(solid, x, z + e, two).y, d = standOn(solid, x, z - e, two).y; return hypot(a - b, c - d) < 0.95 ? 1 : 0; },
     glance(chase, cabin) {
-      const m = mind, l = m?.leap, f = o.flight(), out = clock - blown < 3.4, t = m && l && m.mood === "bursts" ? m.been - l.swells : 99; if (!m || !out && (!l || t > FALLS + 1.8) || inside) { chase.round *= Math.abs(chase.lookX) < 0.02 ? 0 : 1; swung = missed = 0; return; }
+      const m = mind, l = m?.leap, f = o.flight(), out = clock - blown < 3.4, t = m && l && m.mood === "bursts" ? m.been - l.swells : 99; if (!m || !out && (!l || t > FALLS + 1.8) || inside) { chase.round *= Math.abs(chase.lookX) < 0.02 ? 0 : 1; chase.leans = 0; swung = missed = 0; return; }
       // (Whoever has just been blown out looks down at what has let go of them.)
       if (out || !l) { p.x = pict.at[18]; p.y = pict.at[19]; p.z = pict.at[20]; missed = 0; } else if (t < 0) { p.x = l.x + sin(l.way) * l.fast * t; p.z = l.z - cos(l.way) * l.fast * t; p.y = o.land(p.x, p.z) + 4; } else {
         // (It has missed one once its mouth is that far off and one gets away from it.)
@@ -156,8 +156,11 @@ export function createWhales(o: {
       if (cabin) {
         // (From the seat it is one's head that turns: not farther than over one's shoulder, and up to it, for it stands over one like a tower. src/cockpit.ts turns it 1.9 times as far to the side as it is told here, and 1.6 times as far up.)
         const sh = sin(f.heading), ch = cos(f.heading), sp = sin(f.pitch), cp = cos(f.pitch), sr = sin(f.roll), cr = cos(f.roll), ex = p.x - f.x, ey = p.y + (t > 0.3 ? 6 : 0) - f.y, ez = p.z - f.z, on = ex * sh * cp + ey * sp - ez * ch * cp, r0 = ex * ch + ez * sh, u0 = -ex * sh * sp + ey * cp + ez * ch * sp, right = r0 * cr - u0 * sr, up = u0 * cr + r0 * sr, yaw = atan2(right, on), most = t < 0 ? 0.3 : 0.65 + 1.05 * missed, seen = near * max(0, min(1, (2.9 - Math.abs(yaw)) / 0.6));
-        chase.glanceX = clampTo(yaw, most) / 1.9 * seen; chase.glanceY = max(-0.25, min(0.55, atan2(up, hypot(on, right)))) / 1.6 * seen; chase.round = 0; return;
+        const high = atan2(up, hypot(on, right)), under = max(0, min(1, (0.12 - high) / 0.35)) * missed * max(0, min(1, (Math.abs(yaw) - 0.25) / 0.4));
+        // (Whoever has got away has it below them, behind the wall of the cabin: so they lean out over the edge, on the side on which it is.)
+        chase.leans = Math.sign(yaw) * under * seen; chase.glanceX = clampTo(yaw, most) / 1.9 * seen; chase.glanceY = max(-0.22 - 0.62 * under, min(0.55, high)) / 1.6 * seen; chase.round = 0; return;
       }
+      chase.leans = 0;
       // As long as it can still catch one the view only goes a little after it: one has to see where one flies. As soon as it has missed, and nothing is in one's way for the next seconds, one looks back at it past one's own aircraft.
       let free = 99; for (const s of [0.6, 1.2, 1.9, 2.7]) free = min(free, f.y - f.spec.stand + min(0, f.vy) * s - o.land(f.x + f.vx * s, f.z + f.vz * s)); const back = missed * max(0, min(1, (free - 4) / 5)) * (f.crashed || f.onSand ? 0 : 1);
       if (!swung || Math.abs(aside) < 2.3) swung = aside < 0 ? -1 : 1; const wide = swung * (Math.abs(aside) > 2.3 && aside * swung < 0 ? 2 * Math.PI - Math.abs(aside) : Math.abs(aside)), first = clampTo(aside * 0.6, 0.5) * max(0, min(1, (2.3 - Math.abs(aside)) / 0.5)) * (t < 0 ? 0.35 + 0.4 * max(0, 1 + t) : 1);
