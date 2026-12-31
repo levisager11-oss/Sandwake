@@ -1,0 +1,4 @@
+/* While the camera looks on, whatever stands before it steps aside: the button in the middle, the marks of the flight, the mark over the goal. (The storm's line stays.) */
+#ui .way-out { transition: opacity .5s; }
+#ui.filmed .way-out, #ui.filmed .marks, #ui.filmed .goal, #ui.filmed .times, #ui.filmed .freight { opacity: 0; }
+#ui.filmed .way-out { pointer-events: none; }

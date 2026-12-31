@@ -652,7 +652,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const sandsAlone = (x: number, z: number): number => soil(x, z), strangers = createStrangers({
     stage, sand: ((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms, course, tracks, flight: () => f, seen: () => seen, body: () => body, kind: () => kind,
     on: () => flying && taken && (mode === "journey" || mode === "today" || mode === "together" && company.on && !company.roams) && !measuring, foot: () => afoot?.walker ?? null, sun: () => { sunward(); return sun; }, hour: () => stage.time,
-    soil: sandsAlone, solids: [(at, y) => rock(at, y), (at, y) => wrecks(at, y)], wind(x, z) { course.world.wind(x, height(x, z) + 2, z, seen.t, breeze); return breeze; },
+    input, soil: sandsAlone, solids: [(at, y) => rock(at, y), (at, y) => wrecks(at, y)], wind(x, z) { course.world.wind(x, height(x, z) + 2, z, seen.t, breeze); return breeze; },
     drops(q) { haul.down.push(q); const m = places.createFind(q.kind).group; m.rotation.order = "YXZ"; m.rotation.set(0, -q.turn, q.tilt); m.renderOrder = 0.14; laid.set(q, m); stage.scene.add(m); }, camp: () => places.createFind("camp"), calls: (x, z) => sound.signal(2, Math.hypot(x - f.x, z - f.z), sideOf(x, z)),
     others: () => mode === "together" ? company.fleet : [], taken: () => mode === "together" && company.taken, seat: () => mode === "together" ? company.place : 9, flies: () => !(mode === "together" && (company.downed || company.carried || company.watched)),
   });
@@ -1085,6 +1085,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       eye.y = Math.max(eye.y, world.ground(eye.x, eye.z) + 1.4);
       fov = mix(fov, aspect < 1 ? 62 : 50, share);
     }
+    fov = strangers.films({ eye, turn, fov, width, height: tall, inside: cockpit.inside, calm: settings.calm, free: flying && taken && !afoot && !stood && fell < 0 && !company.watched && !company.carried && !stay.on, dt }); root.classList.toggle("filmed", strangers.filmed);
     // Out into the eyes of somebody who walks: the view glides there from behind, and back. From the cabin it is a blink.
     const straight = settings.inside && cockpit.ready;
     if (afoot) away = cockpit.inside ? 0 : straight ? 1 : Math.min(1, away + dt / 1.5);
@@ -1275,7 +1276,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     vents.update(seen.x, seen.z, stage.origin, seen.t, stage.dim);
     birds.update(seen.x, seen.y, seen.z, Math.hypot(seen.vx, seen.vy, seen.vz), stage.origin, seen.t, stage.time, stage.dim);
     strangers.show(dt);
-    showMoor(); showRaid(dt); whales.glance(chase, cockpit.inside); { const q = flying && !run.end ? course.freight : null; freightUi.frame(q); if (q) { for (const e of q.events) { sound.freight(e); if (e.type === "kicks") chase.jolt(0.35 * e.hard); } q.events.length = 0; } }
+    showMoor(); showRaid(dt); whales.glance(chase, cockpit.inside); strangers.glance(chase, cockpit.inside); { const q = flying && !run.end ? course.freight : null; freightUi.frame(q); if (q) { for (const e of q.events) { sound.freight(e); if (e.type === "kicks") chase.jolt(0.35 * e.hard); } q.events.length = 0; } }
     { const w = afoot?.walker; tracks.update(w ?? null, stage.light, w ? stage.lit(w.x, w.y + 1, w.z) * (1 - indoors) : 0, sands.ground, stage.origin, dt); }
     // Far behind nobody will ever see them again.
     if (trodden && !afoot && Math.hypot(f.x - trodden.x, f.z - trodden.z) > 420) { tracks.wipe(); trodden = null; }

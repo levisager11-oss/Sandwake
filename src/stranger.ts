@@ -10,6 +10,7 @@ import { footprint, type Berth, type Craft as Model } from "./render/craft";
 import { createFlares, BURNS, type Burning, type Flares } from "./render/flare";
 import { createPilots, type Pilots, type PilotPose, type Shown } from "./render/pilot";
 import { createSigns, type Column } from "./render/signs";
+import type { Chase } from "./render/camera";
 import type { LandscapeStage } from "./render/stage";
 import type { Tracks } from "./render/tracks";
 import { calling, flies, goesUp, SHINES, trapStep, type Call, type Trap } from "./run/flares";
@@ -18,6 +19,7 @@ import { climbing, foothold, wayUp } from "./run/climb";
 import { become, BEHIND, comesHome, holds, homeStep, strandedAt, strandedStep, WAVES, type Homecoming, type Hull, type Mood, type Stranded } from "./run/stranded";
 import { LIFTS, SLOW } from "./run/together";
 import type { Solid, Step, Walker } from "./walk/walker";
+import { createWitness, type View } from "./witness";
 import type { Haven } from "./world/havens";
 import { floorAt } from "./world/lands";
 import { rand2 } from "./world/noise";
@@ -36,6 +38,8 @@ export interface Strangers {
   readonly solid: Solid;
   /** Somebody who was stranded sits behind one just now; and one fetches them, so that the storm waits. */
   readonly aboard: boolean; readonly fetches: boolean;
+  /** The camera leaves its place for them (witness.ts): every picture, once it is where it would be; gives back its angle of view. The head turns to them, in the cabin. And whether buttons and marks step aside for that. */
+  films(v: View): number; glance(chase: Chase, inside: boolean): void; readonly filmed: boolean;
   setLevel(level: number): void;
   /** For checks: how dangerous ways are taken to be that do not say so themselves; somebody waits there from now on; what there is on this leg. */
   danger: 0 | 1 | 2; wait(camp: Camp): void; call(c: Call): void;
@@ -68,6 +72,7 @@ export function createStrangers(o: {
   drops(q: Find): void; camp(): { group: Object3D };
   /** They call: so far away (m), on that side. */
   calls(x: number, z: number): void;
+  /** The hands of the pilot: whoever wants to fly on does not have to look. */ input?: Parameters<typeof createWitness>[0]["input"];
   /** The others of a group. */
   others?(): readonly Other[]; /** A friend sits behind oneself. */ taken?(): boolean; /** One's own place in the group (9: there is none). */ seat?(): number; /** One sits at one's own stick: one's aircraft is not lost, and one is not on a friend's second seat. */ flies?(): boolean;
 }): Strangers {
@@ -79,7 +84,7 @@ export function createStrangers(o: {
   let fire: { x: number; y: number; z: number; left: number } | null = null;
   let home: { c: Homecoming; h: Haven; by: string; dye: number; kin: number } | null = null;
   let figures: Pilots | null = null, flares: Flares | null = null, fetched = false, hearth: Object3D | null = null, dye = 0;
-  const seats = new Map<Model, number>(), burning: (Burning | null)[] = [null, null], world = { ground: o.soil };
+  const witness = createWitness({ course, seen: o.seen, solids: o.solids, sun: o.sun, input: o.input }), climbs = { x: 0, y: 0, z: 0, at: -9 }, seats = new Map<Model, number>(), burning: (Burning | null)[] = [null, null], world = { ground: o.soil };
   const others = (): readonly Other[] => o.others?.() ?? [], grouped = (): boolean => (o.seat?.() ?? 9) < 9;
 
   /** (Their shaders are built while one stands in the first haven and reads: before that nobody waits anywhere. Whoever flies on at once has them a little later.) */
@@ -156,7 +161,8 @@ export function createStrangers(o: {
   const it: Strangers = {
     danger: 0, wait, call: begins, get aboard() { return course.guest; }, get fetches() { return holds(s, LIFTS) && !carrier; },
     get now() { return { stranded: s, call, trap, home: home?.c ?? null, carrier, looking: !!looking, signs: signs.numbers, figures }; },
-    setLevel: signs.setLevel,
+    setLevel: signs.setLevel, glance: witness.glance, get filmed() { return witness.on; },
+    films: (v) => witness.films(v, { s: carrier ? null : s, home: home && !home.by ? home : null, hull: mine, seat: () => Math.abs(berth.hip.y - o.seen().y) < 4 ? berth.hip.y : o.seen().y, figure: o.seen().t - climbs.at < 0.2 ? climbs : null }),
     solid(at) { const out = (x: number, z: number, r: number): void => { const dx = at.x - x, dz = at.z - z, d = Math.hypot(dx, dz) || 1e-6; if (d < r) { at.x = x + dx / d * r; at.z = z + dz / d * r; } }; if (s && s.mood !== "rides" && s.mood !== "boards") out(s.w.x, s.w.z, 0.55); if (home) for (const p of [home.c.one, home.c.kin]) if (p.mood !== "gone") out(p.w.x, p.w.z, 0.55); if (fire) out(fire.x, fire.z, 0.62); },
     frame(dt) {
       const { run } = course, leg = o.on() ? course.leg : null;
@@ -180,7 +186,7 @@ export function createStrangers(o: {
       if (brought && run.end === "landed") course.saves();
       if (home) {
         const { h, by } = home, q = by ? others().find((p) => p.id === by) : null, g = q?.f ?? f, there = g.onSand && Math.hypot(g.x - h.x, g.z - h.z) < h.table.r + 4, at = there ? q ? hull(q.f, q.kind, q.body, true) : mine() : null;
-        homeStep(home.c, at, g, { ground: () => h.table.top, firm: () => 1 }, [tableSolid(h)], dt); home.c.one.w.steps.length = home.c.kin.w.steps.length = 0;
+        homeStep(home.c, at, !by && witness.at || g, { ground: () => h.table.top, firm: () => 1 }, [tableSolid(h)], dt); home.c.one.w.steps.length = home.c.kin.w.steps.length = 0;
         if (home.c.one.mood === "gone" && home.c.kin.mood === "gone" || Math.hypot(f.x - h.x, f.z - h.z) > DRAWN) home = null;
       }
     },
@@ -196,7 +202,7 @@ export function createStrangers(o: {
         out.set(body, u >= 1); if (!settle(body)) return { colour, pose: pose(w) }; const { hip, grips: [a, b] } = berth, faces = g.heading + Math.PI, sn = Math.sin(g.heading), cs = Math.cos(g.heading), base = g.y - g.spec.stand;
         if (u < 1) {
           const { wide } = footprint(k), up = wayUp(k), ahead = (hip.x - g.x) * sn - (hip.z - g.z) * cs - BEHIND, c = climbing(up, hip.y - base, wide + 0.47, u), there = (far0: number, high: number): { x: number; y: number; z: number } => ({ x: g.x + cs * far0 * side + sn * ahead, y: base + high, z: g.z + sn * far0 * side - cs * ahead });
-          const on = c.part === "up" ? { x: w.x, y: w.y, z: w.z } : there(c.out, c.high), to = c.part === "over" ? { x: hip.x, y: hip.y, z: hip.z } : there(c.to[0], c.to[1]), yaw = g.heading - side * Math.PI / 2;
+          const on = c.part === "up" ? { x: w.x, y: w.y, z: w.z } : there(c.out, c.high), to = c.part === "over" ? { x: hip.x, y: hip.y, z: hip.z } : there(c.to[0], c.to[1]), yaw = g.heading - side * Math.PI / 2; Object.assign(climbs, on, { at: t });
           return { colour, pose: pose(w, { ...on, yaw, pitch: 0, pace: c.part === "along" ? 1.2 : 0, gait: (down ? 1 - u : u) * 16, slide: 0, climbs: true, deed: c.part === "along" ? "mend" : "board", done: c.done, at: to, faces: c.part === "over" ? faces : yaw, seat: 0.4 }), ground: c.part === "up" ? undefined : (x, z) => base + foothold(up, Math.abs((x - g.x) * cs + (z - g.z) * sn), c.high) };
         }
         // Both hands hold on, and the body leans against the bend; now and then they look down, or back to where they have been.
@@ -225,7 +231,7 @@ export function createStrangers(o: {
       if (fire && !hearth && Math.hypot(fire.x - f.x, fire.z - f.z) < READY) { hearth = o.camp().group; stage.scene.add(hearth); }
       if (hearth) { hearth.visible = !!fire && Math.hypot(fire.x - f.x, fire.z - f.z) < DRAWN; if (fire) hearth.position.set(fire.x - origin.x, fire.y, fire.z - origin.z); }
       burning[0] = null; burning[1] = null;
-      if (shot) { const y = shot.y + flies(shot.t), drift = 0.55 * Math.max(0, shot.t - 1.5), wx = o.wind(shot.x, shot.z), on = shot.t < SHINES && y > o.soil(shot.x, shot.z) + 0.5; burning[0] = { x: shot.x + wx.x * drift, y, z: shot.z + wx.z * drift, burns: on ? BURNS - shot.t : -1 }; }
+      if (shot) { const y = shot.y + flies(shot.t), drift = 0.55 * Math.max(0, shot.t - 1.5), wx = o.wind(shot.x, shot.z), on = shot.t < SHINES && y > o.soil(shot.x, shot.z) + 0.5; burning[0] = { x: shot.x + wx.x * drift, y, z: shot.z + wx.z * drift, burns: on ? BURNS - shot.t : -1, aloft: true }; }
       if (lies) burning[1] = { x: lies.x, y: lies.y, z: lies.z, burns: lies.t < BURNS ? BURNS - lies.t : -1 };
       if (flares && (shot || lies || flares.mesh.visible)) flares.show([burning[0] ?? OUT, burning[1] ?? OUT], origin, cam as never, air, dim, t, dt);
       signs.update({ x: f.x, y: f.y, z: f.z, speed: Math.hypot(f.vx, f.vy, f.vz), t, dt, hour: o.hour(), waits: smokes });

@@ -1,10 +1,12 @@
-// The flare of somebody who waits to be fetched: a hissing red light, sparks, and a column of red smoke that climbs, leans with the
-// wind and is seen from kilometres away. By night the light itself, what it lights up round about, and the smoke lit from below.
+// The flare of somebody who waits to be fetched: a small hard light that hisses and throws sparks, and a thin trail of smoke, rust
+// where it is new and dusty rose where it is old, that the wind bends and thins. It burns in somebody's hand or on the sand, or it is
+// shot up, hangs there under its little shroud and sinks. By night the light itself, and what it lights up round about.
 //
 // The smoke is worked out anew for every picture from nothing but the time: at every moment so and so much of it has left the flame,
-// and each puff knows how old it is, how far it has risen and drifted, and how thin it has become. The older the column, the fewer
-// and larger its puffs; so some hundred of them reach two hundred metres up. All of it, the light on the ground too, is one kind of
-// card, drawn at once over the finished picture (see over.ts), with one shader. No lamp of Three.js: that would build all others anew.
+// and each puff knows how old it is, how far it has risen and drifted, and how thin it has become. The older the trail, the fewer
+// and larger its puffs; so some hundred of them reach two hundred metres up. None of them is seen by itself: each is as long as it is
+// to the next, along the way the flame has gone, and thin as a veil. All of it, the light on the ground too, is one kind of card,
+// drawn at once over the finished picture (see over.ts), with one shader. No lamp of Three.js: that would build all others anew.
 import { AddEquation, BufferAttribute, CustomBlending, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector3, type IUniform, type PerspectiveCamera } from "three";
 import { BEFORE_GLSL, OVER_GLSL, overUniforms } from "./over";
 import { HAZE_GLSL } from "./sky";
@@ -25,6 +27,7 @@ export interface Burning {
   x: number; y: number; z: number;
   /** Seconds it still burns, 90 to 0; below 0 it does not (what has risen drifts away by itself). */
   burns: number;
+  /** It has been shot up: its smoke stays behind it as a trail instead of climbing from it as a column. */ aloft?: boolean;
 }
 export interface Flares {
   /** For the stage's `over`. */
@@ -53,27 +56,27 @@ export function strength(burns: number): number {
 }
 
 const VERTEX = HAZE_GLSL + /* glsl */`
+attribute vec3 aRun; // smoke: so far it is drawn out along the way the flame has gone, to either side of its middle
 attribute vec4 aPlace, aWay, aLook; // place and size; direction (as long as it is) and what it is; strength, seed, light of the flame that arrives, how thin
 uniform vec3 uEye, uLamp, uSky0, uSunLight; uniform vec2 uDim;
-varying vec2 vAt; varying vec4 vLook; varying vec3 vSun, vFlame, vThrough, vAir; varying float vFar, vFree, vSoft; varying vec2 vLit;
+varying vec2 vAt, vOn; varying vec4 vLook; varying vec3 vSun, vFlame, vThrough, vAir; varying float vFar, vFree, vSoft;
 flat varying float vKind, vSide;
 ${BEFORE_GLSL}
 void main() {
   vec3 p = aPlace.xyz, eye = uEye - p;
   float far = max(length(eye), 0.1), size = aPlace.w, a = aLook.y * 6.2831853, c = cos(a), s = sin(a);
-  vAt = position.xy; vLook = aLook; vKind = aWay.w; vLit = vec2(0.0); vSoft = 0.3; vFree = 1.0;
+  vAt = position.xy; vLook = aLook; vOn = vAt; vKind = aWay.w; vSoft = 0.3; vFree = 1.0;
   vec4 mv = viewMatrix * vec4(p, 1.0);
   vSun = vFlame = vThrough = vAir = vec3(0.0);
   vSide = 0.0;
   if (aWay.w < 0.5) {
     vSide = floor(aLook.w) / 16.0; vLook.w = fract(aLook.w); // (two numbers in one: how far it lies on the side of the sun, and how old it is)
-    mv.xy += mat2(c, s, -s, c) * position.xy * size;
+    // As long as it is drawn out, and as thick as it is; what is not drawn out lies any way round.
+    vec3 run = mat3(viewMatrix) * aRun; float along = length(run.xy); vec2 on = mix(vec2(c, s), along > 1e-4 ? run.xy / along : vec2(c, s), smoothstep(0.0, 0.35 * size, along)), over = vec2(-on.y, on.x); on /= max(length(on), 1e-4);
+    vOn = vec2(vAt.x * (size + along) / size, vAt.y); mv.xy += on * position.x * (size + along) + over * position.y * size;
     // Everything that is the same for a whole puff: how the sun and the flame stand to it, and the air before it.
-    vSun = mat3(viewMatrix) * uLamp; vSun.xy = vec2(c * vSun.x + s * vSun.y, c * vSun.y - s * vSun.x);
-    vFlame = mat3(viewMatrix) * aWay.xyz; vFlame.xy = vec2(c * vFlame.x + s * vFlame.y, c * vFlame.y - s * vFlame.x);
+    vSun = mat3(viewMatrix) * uLamp; vSun.xy = vec2(dot(on, vSun.xy), dot(over, vSun.xy)); vFlame = mat3(viewMatrix) * aWay.xyz; vFlame.xy = vec2(dot(on, vFlame.xy), dot(over, vFlame.xy));
     vFree = smoothstep(-0.02, 0.01, uLamp.y) * stormSun(p, uEye, uLamp); vSoft = size * 0.55;
-    // Bulges show by the stronger of the two lights.
-    vLit = mix(vSun.xy, vFlame.xy, vLook.z / (vLook.z + 0.12 * uDim.x * vFree * dot(uSunLight, vec3(0.3, 0.59, 0.11)) + 0.02)) * 0.16;
     vThrough = clear(uEye.y, p.y, far * mix(1.0, 0.55, smoothstep(600.0, 3000.0, far))); vAir = stormAir(airLight(-eye / far), p, uEye, uLamp, uSky0) * (1.0 - vThrough);
     // (Whoever stands in it sees through it.)
     vLook.x *= smoothstep(0.35 * size + 0.3, 1.5 * size + 1.0, far);
@@ -95,40 +98,29 @@ void main() {
 
 const FRAGMENT = /* glsl */`
 uniform sampler2D uTorn, uScene; uniform vec3 uSunLight, uSky0, uBounce; uniform vec2 uDim; uniform float uTime;
-varying vec2 vAt; varying vec4 vLook; varying vec3 vSun, vFlame, vThrough, vAir; varying float vFar, vFree, vSoft; varying vec2 vLit;
+varying vec2 vAt, vOn; varying vec4 vLook; varying vec3 vSun, vFlame, vThrough, vAir; varying float vFar, vFree, vSoft;
 flat varying float vKind, vSide;
 ${OVER_GLSL}
-const vec3 HOT = vec3(1.0, 0.085, 0.030);
-// How thick the smoke is at a place of the card: a ball made of balls, with creases where they meet, and frayed.
-float thick(vec2 p, vec2 seed) {
-  float big = abs(texture2D(uTorn, p * 0.34 + seed + vec2(0.0, uTime * 0.012)).y - 0.5), small = abs(texture2D(uTorn, p * 0.95 + seed.yx - vec2(uTime * 0.021, 0.0)).y - 0.5);
-  // (What is old has run together again: softer, and without holes.)
-  return 0.48 + 0.16 * vLook.w - dot(p, p) + big * (2.0 - 0.7 * vLook.w) + small * (0.85 - 0.35 * vLook.w);
-}
+const vec3 HOT = vec3(1.0, 0.16, 0.075);
 vec3 stands(ivec2 at, vec2 size) {
   float d = texelFetch(uDepth, clamp(at, ivec2(0), ivec2(size) - 1), 0).r, z = uNearFar.x * uNearFar.y / (uNearFar.y - d * (uNearFar.y - uNearFar.x));
   return vec3(((vec2(at) + 0.5) / size * 2.0 - 1.0) * vThrough.xy, -1.0) * z;
 }
 void main() {
   if (vKind < 0.5) {
+    // A veil without an edge, torn a little by two sizes of cloud: many of them, one over the other, make the trail.
+    float r = dot(vAt, vAt), old = vLook.w; if (r > 0.995) discard;
     vec2 seed = vec2(fract(vLook.y * 7.31), fract(vLook.y * 3.17));
-    float d = thick(vAt, seed), edge = smoothstep(1.0, 0.72, length(vAt)), a = smoothstep(0.0, mix(0.6, 1.2, vLook.w), d) * edge * vLook.x;
-    if (a < 0.004) discard;
+    float big = texture2D(uTorn, vOn * 0.16 + seed + vec2(0.0, uTime * 0.008)).y, small = texture2D(uTorn, vOn * 0.47 + seed.yx - vec2(uTime * 0.014, 0.0)).z, cloud = clamp(0.5 + 2.0 * (big * 0.6 + small * 0.4 - 0.5), 0.0, 1.0);
+    float body = (1.0 - r) * (1.0 - r), a = body * smoothstep(0.02, 0.85, body * 0.55 + cloud * mix(0.75, 0.62, old)) * vLook.x;
+    if (a < 0.003) discard;
     a *= free(vFar, vSoft);
-    // Lit like a heap of balls: round as a whole, and every bulge again by itself.
-    vec3 N = vec3(vAt, sqrt(max(0.05, 1.0 - dot(vAt, vAt))));
-    float nl = dot(N, vSun), rise = d - thick(vAt + vLit, seed), day = clamp(0.10 + 0.34 * vSide + 0.40 * nl + 0.75 * rise, 0.0, 1.3);
-    // Where the sun stands behind it, some of its light comes through, more where it is thin. (Never much: each puff would get a rim of its own.)
-    float behind = max(-vSun.z, 0.0), rim = behind * behind * (0.05 + 0.16 * vLook.w + 0.22 * (1.0 - a) * (1.0 - a) + 0.20 * clamp(rise + 0.15, 0.0, 1.0));
-    vec3 sky = max(uSky0, 0.0) * uDim.y * (0.42 + 0.10 * N.y) + uBounce * uDim.y * (0.10 - 0.08 * N.y);
-    vec3 sun = uSunLight * uDim.x * vFree * (day * (0.25 + 0.75 * day) * 0.62 + rim);
-    // Red dye: what light goes through much of it comes out deep and dark, what comes off its face is paler. Old smoke is mostly dust.
-    vec3 deep = vec3(0.36, 0.016, 0.013), pale = vec3(0.72, 0.135, 0.095);
-    vec3 own = mix(mix(deep, pale, clamp(day * 0.9 + 0.25 * rise, 0.0, 1.0)), vec3(0.60, 0.17, 0.12), 0.45 * vLook.w);
-    vec3 c = own * (sun + sky);
-    // The flame lights it from below, and what is right at it is as bright as the flame itself.
-    float near = vLook.z, turned = clamp(0.45 + 0.55 * dot(N, vFlame) + 0.7 * rise, 0.0, 1.3);
-    c += HOT * near / (1.0 + 0.45 * near) * (0.06 + 0.94 * turned * turned) + vec3(0.8, 0.30, 0.20) * smoothstep(3.0, 9.0, near) * 1.6;
+    // The whole trail is round, not every puff of it: it is paler on the side of the sun, and where the sun stands behind it, light comes through where it is thin.
+    float side = clamp(0.40 + 0.30 * vSide + 0.16 * dot(vec3(vAt, sqrt(1.0 - r)), vSun) + 0.45 * (cloud - 0.5), 0.05, 1.1), behind = max(-vSun.z, 0.0);
+    vec3 own = mix(vec3(0.43, 0.150, 0.095), vec3(0.66, 0.440, 0.375), smoothstep(0.0, 0.8, old + 0.25 * (cloud - 0.5)));
+    vec3 c = own * (uSunLight * uDim.x * vFree * (0.10 + 0.42 * side + 0.34 * behind * behind * (0.4 + 0.6 * old) * (1.0 - 0.5 * body)) + max(uSky0, 0.0) * uDim.y * 0.46 + uBounce * uDim.y * 0.09);
+    // Near the light it glows from within.
+    float near = vLook.z; c += (HOT * (0.35 + 0.65 * cloud) + vec3(0.30, 0.16, 0.12) * smoothstep(1.5, 7.0, near)) * near / (1.0 + 0.35 * near) * 0.62;
     gl_FragColor = vec4(film(c * vThrough + vAir) * a, a);
   } else if (vKind < 1.5) {
     if (vLook.y > 0.5) {
@@ -144,7 +136,8 @@ void main() {
     gl_FragColor = vec4(mix(vec3(0.85, 0.10, 0.02), vec3(1.0, 0.78, 0.55), along * vLook.z) * a, a * 0.3);
   } else if (vKind < 2.5) {
     float r = length(vAt), q = max(1.0 - r, 0.0), a = vLook.x * free(vFar, 0.8);
-    gl_FragColor = vec4((HOT * 1.0 * q * q * q + vec3(1.0, 0.55, 0.46) * vLook.z * (smoothstep(0.36, 0.0, r) + 0.35 * q * q * q * q)) * a, 0.0);
+    // (Its heart is small, hard and nearly white.)
+    gl_FragColor = vec4((HOT * q * q * q + vec3(1.0, 0.72, 0.62) * vLook.z * (1.6 * smoothstep(0.30, 0.12, r) + 0.45 * q * q * q * q)) * a, 0.0);
   } else {
     vec2 size = vec2(textureSize(uDepth, 0)); ivec2 at = ivec2(gl_FragCoord.xy * uOver * size);
     vec3 p = stands(at, size), to = vFlame - p; float q = dot(to, to), reach = vThrough.z;
@@ -160,15 +153,15 @@ void main() {
   }
 }`;
 
-interface Slot { of: number; start: number; stop: number; x: number; y: number; z: number; burns: number; at: Float64Array; first: number; last: number; own: Float32Array; known: Int32Array }
+interface Slot { of: number; start: number; stop: number; x: number; y: number; z: number; burns: number; aloft: boolean; /** How high the ground is it was lit on. */ low: number; at: Float64Array; first: number; last: number; own: Float32Array; known: Int32Array }
 
 /** Takes the light of the landscape (the stage's `uniforms`). */
 export function createFlares(uniforms: Record<string, IUniform>): Flares {
   const geo = new InstancedBufferGeometry();
   geo.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
   geo.setIndex([0, 1, 2, 0, 2, 3]);
-  const make = (name: string): InstancedBufferAttribute => { const a = new InstancedBufferAttribute(new Float32Array(CARDS * 4), 4).setUsage(DynamicDrawUsage); geo.setAttribute(name, a); return a; };
-  const cards = [make("aPlace"), make("aWay"), make("aLook")], [P, W, L] = cards.map((a) => a.array as Float32Array);
+  const make = (name: string, many = 4): InstancedBufferAttribute => { const a = new InstancedBufferAttribute(new Float32Array(CARDS * many), many).setUsage(DynamicDrawUsage); geo.setAttribute(name, a); return a; };
+  const cards = [make("aPlace"), make("aWay"), make("aLook"), make("aRun", 3)], [P, W, L, U] = cards.map((a) => a.array as Float32Array);
   geo.instanceCount = 0;
   const eye = { value: new Vector3() }, dimmed = { value: [1, 1] }, time = { value: 0 };
   const material = new ShaderMaterial({
@@ -178,11 +171,11 @@ export function createFlares(uniforms: Record<string, IUniform>): Flares {
   const mesh = new Mesh(geo, material);
   mesh.frustumCulled = false; mesh.renderOrder = 7; mesh.visible = false;
 
-  const slots: Slot[] = Array.from({ length: SLOTS }, () => ({ of: -1, start: 0, stop: -1e9, x: 0, y: 0, z: 0, burns: -1, at: new Float64Array(PLACES * 3), first: 0, last: -1, own: new Float32Array(BORN * OWN), known: new Int32Array(BORN).fill(-1) }));
+  const slots: Slot[] = Array.from({ length: SLOTS }, () => ({ of: -1, start: 0, stop: -1e9, x: 0, y: 0, z: 0, burns: -1, aloft: false, low: 0, at: new Float64Array(PLACES * 3), first: 0, last: -1, own: new Float32Array(BORN * OWN), known: new Int32Array(BORN).fill(-1) }));
   let n = 0, blowX = NaN, blowZ = 0;
-  function card(kind: number, x: number, y: number, z: number, size: number, dx: number, dy: number, dz: number, strong: number, seed: number, c: number, d: number): void {
+  function card(kind: number, x: number, y: number, z: number, size: number, dx: number, dy: number, dz: number, strong: number, seed: number, c: number, d: number, rx = 0, ry = 0, rz = 0): void {
     if (n >= CARDS || strong < 0.003) return;
-    const i = n++ * 4;
+    const i = n * 4, k = n++ * 3; U[k] = rx; U[k + 1] = ry; U[k + 2] = rz;
     P[i] = x; P[i + 1] = y; P[i + 2] = z; P[i + 3] = size;
     W[i] = dx; W[i + 1] = dy; W[i + 2] = dz; W[i + 3] = kind;
     L[i] = strong; L[i + 1] = seed; L[i + 2] = c; L[i + 3] = d;
@@ -193,13 +186,13 @@ export function createFlares(uniforms: Record<string, IUniform>): Flares {
     let s = slots.find((q) => q.of === k);
     // (Lit anew, or somebody else's now: the old smoke stays by itself.)
     if (s && Math.abs(t - (BURNS - f.burns) - s.start) > 3) { s.of = -1; s = undefined; }
-    if (!s) { s = slots.filter((q) => q.of < 0).sort((a, b) => a.stop - b.stop)[0]; s.of = k; s.start = t - (BURNS - f.burns); s.known.fill(-1); s.first = s.last = Math.floor(t * KEPT); put(s, s.first, f); }
+    if (!s) { s = slots.filter((q) => q.of < 0).sort((a, b) => a.stop - b.stop)[0]; s.of = k; s.start = t - (BURNS - f.burns); s.aloft = !!f.aloft; s.low = f.y; s.known.fill(-1); s.first = s.last = Math.floor(t * KEPT); put(s, s.first, f); }
     return s;
   }
   const put = (s: Slot, i: number, f: { x: number; y: number; z: number }): void => { const k = (((i % PLACES) + PLACES) % PLACES) * 3; s.at[k] = f.x; s.at[k + 1] = f.y; s.at[k + 2] = f.z; };
 
-  // The puffs of all of them, to be drawn from the farthest to the nearest: eleven numbers each.
-  const MOST_PUFFS = CARDS - 160, puffs = new Float64Array(MOST_PUFFS * 11), order = new Uint16Array(MOST_PUFFS), depth = new Float64Array(MOST_PUFFS);
+  // The puffs of all of them, to be drawn from the farthest to the nearest: fourteen numbers each.
+  const MOST_PUFFS = CARDS - 160, EACH = 14, puffs = new Float64Array(MOST_PUFFS * EACH), order = new Uint16Array(MOST_PUFFS), depth = new Float64Array(MOST_PUFFS);
   let many = 0, sunX = 0, sunZ = 0;
 
   /** What a puff is born with: its size, where in the column it flies, where the eddies throw it, how much smoke it is. Worked out once. */
@@ -226,15 +219,16 @@ export function createFlares(uniforms: Record<string, IUniform>): Flares {
       if (strong > 0.02) {
         // (Each place kept is where it was at the end of its quarter of a second. Between two of them: a flare that is shot up is many metres on by then.)
         const j = clamp(Math.floor(born * KEPT), s.first, s.last), q = (((j % PLACES) + PLACES) % PLACES) * 3, w = (((Math.max(s.first, j - 1) % PLACES) + PLACES) % PLACES) * 3, on = clamp(born * KEPT - j, 0, 1), px = s.at[w] + (s.at[q] - s.at[w]) * on, py = s.at[w + 1] + (s.at[q + 1] - s.at[w + 1]) * on, pz = s.at[w + 2] + (s.at[q + 2] - s.at[w + 2]) * on;
-        // It shoots up, is slowed down, and climbs on by its warmth; the wind takes it along, more and more. Where it is thrown about, its neighbours are too.
-        const early = 1 - Math.exp(-age / 1.1), up = 4.3 * age + 4.4 * early - 0.011 * age * age, off = (age - 1.5 * (1 - Math.exp(-age / 1.5))) * (0.62 + 0.0030 * up), wild = 0.42 * age ** 0.86;
-        // (Behind one that flies fast the puffs lie far apart: there each is larger, up to the gap to the next, and so much thinner.)
-        const still = (0.15 + 0.80 * age ** 0.80) * (0.82 + 0.36 * own[e]) * own[e + 7], gap = 0.5 * Math.hypot(s.at[q] - s.at[w], s.at[q + 1] - s.at[w + 1], s.at[q + 2] - s.at[w + 2]) * KEPT * EVERY * Math.max(1, 1.4 * age / DENSE), size = Math.max(still, Math.min(1.7 * still, gap)), loose = 0.34 * size, mx = wild * own[e + 3] + loose * own[e + 1], mz = wild * own[e + 4] + loose * own[e + 2];
+        // It shoots up, is slowed down, and climbs on by its warmth; the wind takes it along, more and more. Where it is thrown about, its neighbours are too. (What one that flies leaves behind has no
+        // such push from below: it hangs there, and the wind, which is stronger the higher it is, bends all of it.)
+        const early = 1 - Math.exp(-age / 1.1), up = s.aloft ? 1.3 * age + 0.6 * early : 4.3 * age + 4.4 * early - 0.011 * age * age, blown = s.aloft ? 0.34 + 0.0062 * clamp(py - s.low, 0, 170) : 0.62 + 0.0030 * up, off = (age - 1.5 * (1 - Math.exp(-age / 1.5))) * blown, wild = 0.42 * age ** 0.86;
+        // (Behind one that moves they are drawn out, up to the next that is still there; and so much thinner.)
+        const size = (0.13 + 0.54 * age ** 0.80) * (0.82 + 0.36 * own[e]) * own[e + 7], gap = 0.62 * KEPT * EVERY * Math.max(1, 1.4 * age / DENSE), rx = (s.at[q] - s.at[w]) * gap, ry = (s.at[q + 1] - s.at[w + 1]) * gap, rz = (s.at[q + 2] - s.at[w + 2]) * gap, run = Math.hypot(rx, ry, rz), loose = 0.30 * size, mx = wild * own[e + 3] + loose * own[e + 1], mz = wild * own[e + 4] + loose * own[e + 2];
         const x = px - origin.x + (blowX * off + mx) * large, y = py + (up + 0.25 * size + wild * own[e + 5]) * large, z = pz - origin.z + (blowZ * off + mz) * large;
-        const dx = fx - x, dy = s.y - y, dz = fz - z, d = Math.max(0.05, Math.hypot(dx, dy, dz)), thin = smooth(5, 46, age);
-        const fades = lives < STAYS ? 1 - smooth(0.62 * lives, lives, age) : (1 - smooth(0.4 * STAYS, STAYS, age)) ** 1.3, o = many * 11;
+        const dx = fx - x, dy = s.y - y, dz = fz - z, d = Math.max(0.05, Math.hypot(dx, dy, dz)), thin = smooth(2, 34, age);
+        const fades = lives < STAYS ? 1 - smooth(0.62 * lives, lives, age) : (1 - smooth(0.4 * STAYS, STAYS, age)) ** 1.3, o = many * EACH;
         puffs[o] = x; puffs[o + 1] = y; puffs[o + 2] = z; puffs[o + 3] = size * large; puffs[o + 4] = dx / d; puffs[o + 5] = dy / d; puffs[o + 6] = dz / d;
-        puffs[o + 7] = Math.min(1, age * 5 + 0.15) * fades * Math.min(1, strong) * (0.95 - 0.35 * thin) * Math.sqrt(still / size); puffs[o + 8] = lit / (0.35 + fall * d * d); puffs[o + 9] = Math.floor(8 + 7.9 * (own[e + 1] * sunX + own[e + 2] * sunZ) * 0.7071) + 0.99 * thin; puffs[o + 10] = own[e];
+        puffs[o + 7] = Math.min(1, age * 5 + 0.15) * fades * Math.min(1, strong) * (0.62 - 0.34 * thin) * Math.max(0.45, Math.sqrt(size / (size + run))); puffs[o + 8] = lit / (0.35 + fall * d * d); puffs[o + 9] = Math.floor(8 + 7.9 * (own[e + 1] * sunX + own[e + 2] * sunZ) * 0.7071) + 0.99 * thin; puffs[o + 10] = own[e]; puffs[o + 11] = rx; puffs[o + 12] = ry; puffs[o + 13] = rz;
         depth[many] = -Math.hypot(x - eye.value.x, y - eye.value.y, z - eye.value.z); order[many] = many; many++;
       }
       // On to the next that is old enough to have a chance to be there still.
@@ -276,7 +270,7 @@ export function createFlares(uniforms: Record<string, IUniform>): Flares {
       }
       // The farthest first. (They stand nearly in order already.)
       for (let i = 1; i < many; i++) { const o = order[i], d = depth[o]; let j = i - 1; for (; j >= 0 && depth[order[j]] > d; j--) order[j + 1] = order[j]; order[j + 1] = o; }
-      for (let i = 0; i < many; i++) { const o = order[i] * 11; card(SMOKE, puffs[o], puffs[o + 1], puffs[o + 2], puffs[o + 3], puffs[o + 4], puffs[o + 5], puffs[o + 6], puffs[o + 7], puffs[o + 10], puffs[o + 8], puffs[o + 9]); }
+      for (let i = 0; i < many; i++) { const o = order[i] * EACH; card(SMOKE, puffs[o], puffs[o + 1], puffs[o + 2], puffs[o + 3], puffs[o + 4], puffs[o + 5], puffs[o + 6], puffs[o + 7], puffs[o + 10], puffs[o + 8], puffs[o + 9], puffs[o + 11], puffs[o + 12], puffs[o + 13]); }
 
       for (let q = 0; q < SLOTS; q++) {
         const s = slots[q], hard = s.of >= 0 ? strength(s.burns) : 0;
@@ -285,7 +279,7 @@ export function createFlares(uniforms: Record<string, IUniform>): Flares {
         // The jet of the flame, the light round it, and by night a wide red haze.
         if (far < 160) for (let i = 0; i < 4; i++) { const w = 0.05 * wander(t * 23 + i * 7, q + 3), v = 0.05 * wander(t * 19 + i * 5, q + 4), long = (0.24 + 0.26 * chance(Math.floor(t * 30) + i, q)) * (0.6 + 0.5 * power); card(STREAK, x + w * 0.4, s.y + long * 0.46, z + v * 0.4, 0.045 + 0.02 * i, w - blowX * 0.012, long, v - blowZ * 0.012, power * 0.9, 1, 1, 0); }
         // (To whoever holds it in the hand it is a flame, not a sun.)
-        card(GLOW, x, s.y + 0.08, z, Math.min(0.34 * (0.7 + 0.5 * power), 0.2 * far), 0, 0, 0, Math.min(1.3, power * 1.15), 0, 1, 0.0032 + 0.0088 * dark);
+        card(GLOW, x, s.y + 0.08, z, Math.min(0.34 * (0.7 + 0.5 * power), 0.2 * far), 0, 0, 0, Math.min(1.3, power * 1.15), 0, 1, 0.0078 + 0.0042 * dark);
         card(GLOW, x, s.y + 0.3, z, 1.3 + 9 * dark, 0, 0, 0, power * (0.22 + 0.36 * dark) * smooth(-2, 16, far) * (1 + 0.9 * dark * smooth(50, 300, far)), 0, 0, 0.007 + 0.058 * dark);
         // Sparks: drops of burning metal that are thrown up, fall and go out.
         if (far < 120) for (let i = 0; i < 26; i++) {
@@ -296,7 +290,7 @@ export function createFlares(uniforms: Record<string, IUniform>): Flares {
         }
       }
       geo.instanceCount = n; mesh.visible = n > 0;
-      if (n) for (const a of cards) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; }
+      if (n) for (const a of cards) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
     },
     dispose() { geo.dispose(); material.dispose(); },
   };
