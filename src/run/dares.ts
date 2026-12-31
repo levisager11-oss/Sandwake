@@ -21,10 +21,10 @@ export const DARES: readonly [Dare, Dare, Dare] = [
 
 /** How much of that haste there is for each of them: over ten kilometres the Shrike is a quarter faster than the Lammer, and all shall have the same chance. (Measured by flying them; the slowest of all has the nearer storm, but hardly a faster one.) */
 const WINGS: Readonly<Record<Craft, number>> = { swift: 0.87, heron: 1, lammer: 0.5, shrike: 1.05, fulmar: 0.7, kestrel: 0.58 };
-/** Something on a rope holds one back; and with friends the storm is the same for all of them, also for the slowest. */
-const TOWED = 0.6, TOGETHER = 0.75;
-/** So many times its usual pace the storm keeps on a leg: for one alone, by what they fly and what hangs below; or for friends. */
-export const hasten = (danger: Danger, craft: Craft | "friends", task: Task["type"] = "carry"): number => 1 + (DARES[danger].haste - 1) * (craft === "friends" ? TOGETHER : WINGS[craft]) * (task === "rope" ? TOWED : 1);
+/** Something on a rope holds one back, and so does a landing on a deck on the way; and with friends the storm is the same for all of them, also for the slowest. */
+const HELD_UP = 0.6, TOGETHER = 0.75;
+/** So many times its usual pace the storm keeps on a leg: for one alone, by what they fly and what the way asks for; or for friends. */
+export const hasten = (danger: Danger, craft: Craft | "friends", task: Task["type"] = "carry"): number => 1 + (DARES[danger].haste - 1) * (craft === "friends" ? TOGETHER : WINGS[craft]) * (task === "rope" || task === "ship" ? HELD_UP : 1);
 
 /** How many raiders wait on a leg of this danger, if there would be `usual` of them on an ordinary one. */
 export function dared(usual: number, danger: Danger, seed: number, leg: number): number {

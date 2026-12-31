@@ -17,6 +17,8 @@ function by(d: Deeds, change: () => void): Craft[] {
 }
 /** Notes an arrival: the how many-th haven of the journey it is, and whether something was delivered. */
 export const note = (d: Deeds, haven: number, delivered: boolean): Craft[] => by(d, () => { d.farthest = Math.max(d.farthest, haven); if (delivered) d.loads++; });
+/** Notes a load that was delivered on the way, and not at a haven. */
+export const noteLoad = (d: Deeds): Craft[] => by(d, () => { d.loads++; });
 /** Notes that raiders have been shaken off. */
 export const noteShaken = (d: Deeds, many: number): Craft[] => by(d, () => { d.shaken += many; });
 /** Notes that somebody who was stranded has been brought home. */

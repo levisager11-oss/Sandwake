@@ -164,6 +164,7 @@
 .leash svg .under { stroke: var(--edge); stroke-width: 4; opacity: .45; }
 .leash .me { width: 24px; height: 12px; margin-left: -12px; left: 0; top: -7px; will-change: transform; }
 .leash .end { width: 16px; height: 14px; right: -9px; top: -8px; }
+.leash .first { width: 18px; height: 14px; margin-left: -9px; left: 0; top: -9px; will-change: transform; opacity: 0; transition: opacity .6s; } .leash.leads .first { opacity: 1; }
 .goal { position: absolute; left: 0; top: 0; will-change: transform; text-align: center; font: 13px/1.1 B612, sans-serif; opacity: 0; transition: opacity .6s; text-shadow: 0 1px 3px var(--edge); white-space: nowrap; }
 .goal.on { opacity: .9; }
 .goal svg { display: block; width: 20px; height: 8px; margin: 3px auto 0; fill: none; stroke: var(--mark); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -207,6 +208,7 @@
 .choice > .chart { flex: 0 1 auto; aspect-ratio: 300 / 140; min-height: 56px; } .chart { display: block; box-sizing: border-box; width: 100%; margin: 0 0 9px; border: 1px solid rgba(42, 28, 18, .38); border-radius: 3px; background: rgba(60, 38, 22, .07); }
 .chart path { fill: none; stroke: var(--ink); stroke-linecap: round; } .chart .dune { stroke-width: .5; opacity: .28; }
 .chart .front path { stroke: #7a2c12; stroke-width: 1; opacity: .75; } .chart .route { stroke-width: 1; stroke-dasharray: 4 4; opacity: .55; } .chart .route.lit { stroke-width: 2; stroke-dasharray: none; opacity: 1; }
+.chart .meets { stroke-width: 1.3; opacity: .75; fill: #cdbea4; stroke-linejoin: round; } .chart .meets.lit { stroke-width: 1.9; opacity: 1; }
 .chart .tooth { stroke-width: .9; opacity: .7; } .chart .here { stroke-width: 1.8; } .chart circle { fill: #cdbea4; stroke: var(--ink); stroke-width: 1.4; } .chart .lit circle { fill: var(--ink); }
 .chart .land path { stroke-width: 2.6; stroke-linejoin: round; opacity: .8; } .chart .lit .land path { opacity: 1; stroke-width: 3; }
 .chart text { font: 12px Federo, serif; fill: var(--ink); opacity: .8; } .chart .lit text { opacity: 1; font-size: 13.5px; }

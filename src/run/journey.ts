@@ -7,7 +7,8 @@ import { nearestStone } from "../world/places";
 import type { Near } from "../world/rocks";
 import { DARES } from "./dares";
 import type { WareId } from "./trade";
-import { ABOARD, askFor, askOf, taskOf, worthOf } from "./tasks";
+import { ABOARD, askFor, askOf, goodsFor, taskOf, worthOf } from "./tasks";
+import type { Passage } from "../world/ship-way";
 
 export type CargoKind = "light" | "heavy" | "fragile" | "urgent";
 export interface Cargo { what: Lack; kind: CargoKind; worth: number; /** How well it still is, 0 to 1. */ state: number }
@@ -39,7 +40,8 @@ export type Task =
   | { type: "clock"; what: "medicine" | "ice"; lasts: number } // seconds until nothing is left
   | { type: "glass" } | { type: "animal" }
   | { type: "rope"; what: "bell" | "mast" }
-  | { type: "rescue"; at: { x: number; z: number }; by: "cave" | "giant" | "wreck" | "rim" | "sand" };
+  | { type: "rescue"; at: { x: number; z: number }; by: "cave" | "giant" | "wreck" | "rim" | "sand" }
+  | { type: "ship"; line: Passage }; // goods for the ship of the flying trader, and the line along which it comes
 export interface Way {
   to: Haven; far: number; rock: number; cargo: Cargo; /** Something huge that friends carry together, instead of the cargo. */ great?: "bell" | "mast" | "figure";
   danger: Danger; task: Task;
@@ -189,7 +191,7 @@ export const NIGHTFALL = 20.2, darkOn = (seed: number, leg: number, danger: Dang
 /** An offer worked out: `to` is its haven, `n` which one it is, `leg` the one that would be flown, `from` the haven one is in. What it pays depends on who flies it, and to the last metre on where they `stand` on its table. */
 export function wayOf(to: Haven, n: number, [, , danger, number]: Offer, seed: number, leg: number, from: { x: number; z: number }, takes: Takes = "all", stand = from): Way {
   const w = { ...wayTo(to, stand.x, stand.z, takes), n, danger }, times = DARES[danger].pays, worth = (much: number): number => Math.round(much * times / 10) * 10; if (danger === 0) return w;
-  const task = taskOf(number, seed, leg, from, to, danger, w.far), aboard = ABOARD[askOf(number)], mission = worth(worthOf(askOf(number), w.far, w.rock) * share(takes));
+  const task = taskOf(number, seed, leg, from, to, danger, w.far), aboard = task.type === "ship" ? goodsFor(seed, leg, danger, takes) : ABOARD[askOf(number)], mission = worth(worthOf(askOf(number), w.far, w.rock) * share(takes));
   // Whoever goes to fetch somebody has plain cargo on board as well: that is paid even if they come alone.
   if (task.type === "carry" || !aboard) w.cargo.worth = worth(w.cargo.worth); else w.cargo = { what: aboard[0], kind: aboard[1], worth: mission, state: 1 };
   if (darkOn(seed, leg, danger)) w.dark = true;
@@ -240,7 +242,11 @@ export const rough = (legs: number): number => Math.min(2.2, 1 + 0.13 * legs);
 
 /** A hard touch or the storm at work on what is on board. */
 export function shake(c: Cargo, harm: number): void { c.state = Math.max(0, c.state - harm * (c.kind === "fragile" ? 2.2 : 0.5)); }
+/** Goods for the ship bring this share of their worth at the haven: nobody there has asked for them. */
+export const MISSED = 0.35;
 /** What a way has brought: plain cargo as ever; a mission by how whole it has arrived. (What somebody who was stranded is worth is paid for them, not for what one carries besides: see `bounty` in src/course.ts.) */
-export const brings = (w: Way, c: Cargo, lead: number): number => w.task.type === "carry" || w.task.type === "rescue" ? pays(c, lead) : Math.round(c.worth * c.state);
+export const brings = (w: Way, c: Cargo, lead: number): number => w.task.type === "carry" || w.task.type === "rescue" ? pays(c, lead) : w.task.type === "ship" ? Math.round(onDeck(c) * MISSED) : onDeck(c);
+/** What a mission's load is worth to whoever has asked for it, by how whole it is: goods for the ship when they are handed over on its deck. */
+export const onDeck = (c: Cargo): number => Math.round(c.worth * c.state);
 /** What it brings: its worth, by its state, and for urgent things by the lead before the storm (m). */
 export const pays = (c: Cargo, lead: number): number => Math.round(c.worth * c.state * (c.kind === "urgent" ? 0.5 + Math.min(1.5, lead / 1400) : 1));

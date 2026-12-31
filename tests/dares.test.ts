@@ -21,7 +21,7 @@ const SPEED: Record<Craft, number> = { swift: 46.5, heron: 46, lammer: 39.5, shr
 /** The last seven hundred metres and the landing (s; in the storm somewhat longer), what a dart takes, and what flying brings for every metre. */
 const LANDS: Record<Craft, number> = { swift: 33, heron: 34, lammer: 53, shrike: 36, fulmar: 37, kestrel: 33 }, DART = 0.17, POINTS = 0.1 * 2;
 /** How whole a mission arrives with them. */
-const WHOLE: Record<Way["task"]["type"], number> = { carry: 1, clock: 1, glass: 0.8, animal: 0.85, rope: 0.85, rescue: 1 };
+const WHOLE: Record<Way["task"]["type"], number> = { carry: 1, clock: 1, glass: 0.8, animal: 0.85, rope: 0.85, rescue: 1, ship: 1 };
 interface Flown { there: boolean; brought: number; flown: number }
 function flies(w: Way, leg: number, seed: number, craft: Craft, danger: Danger, won = 900): Flown {
   const luck = (k: number): number => rand2(seed, leg * 31 + k, 777), spread = Math.sqrt(-2 * Math.log(luck(1) + 1e-9)) * Math.cos(2 * Math.PI * luck(2)), v = Math.max(20, SPEED[craft] * (w.task.type === "rope" ? 0.97 : 1) + SPREAD * spread);
