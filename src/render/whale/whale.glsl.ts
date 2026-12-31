@@ -106,7 +106,7 @@ void main() {
     // (What hangs over sheds it first: there it only lies in the gaps.)
     streams *= 0.74 * (1.0 - 0.86 * under) * (1.0 - 0.7 * fold); float sand = max(max(rests, streams), smoothstep(1.6, -0.2, low + 2.6 * (cloud.y - 0.5)) * 0.9); colour = mix(colour, DUST, (0.27 - 0.15 * under) * dusty); colour = mix(colour, DUST * (0.92 + 0.35 * pores.w), sand); N = normalize(mix(N, G, 0.6 * sand)); gloss *= 1.0 - sand; dull = mix(dull, 1.0, sand);
     // Its lips are smooth and dark, worn pale where they lie on each other, and nicked.
-    if (part == ${B.LIP}) { float worn = smoothstep(0.10, 0.34, vMore.x) * smoothstep(0.75, 0.48, vMore.x) * (0.45 + 0.8 * cloud.z), nick = smoothstep(0.60, 0.80, cloud.x + 0.35 * (pores.w - 0.5)); colour *= 0.74; colour = mix(colour, vec3(0.300, 0.276, 0.258) * (0.75 + 0.5 * cavity), 0.62 * worn); colour = mix(colour, vec3(0.055, 0.050, 0.048), 0.45 * nick); gloss = 0.34; dull = 0.52; }
+    if (part == ${B.LIP}) { float worn = smoothstep(0.10, 0.34, vMore.x) * smoothstep(0.75, 0.48, vMore.x) * (0.45 + 0.8 * cloud.z), nick = smoothstep(0.60, 0.80, cloud.x + 0.35 * (pores.w - 0.5)); colour *= 0.82; colour = mix(colour, vec3(0.260, 0.246, 0.234) * (0.75 + 0.5 * cavity), 0.45 * worn); colour = mix(colour, vec3(0.055, 0.050, 0.048), 0.45 * nick); gloss = 0.34; dull = 0.52; }
     // Round its eye the skin is thin and dark, and black in the folds; the edges of its lids have been rubbed pale, and are wet; and from the corner before it water has run down for a hundred years. No sand stays where it blinks.
     if (part == ${B.LID}) {
       float x = s - ${f(EYE.s)}, y = vRest.z - ${f(EYE.h)}, here = smoothstep(1.0, 0.45, length(vec2(x / 2.5, y / 1.7))), rim = 1.0 - smoothstep(0.08, 0.62, vMore.z), deep = vMore.w, tears = smoothstep(0.20, 0.03, abs(x + 0.80 - 0.22 * y + 0.05 * sin(y * 7.0))) * smoothstep(0.0, -0.25, y) * smoothstep(-1.9, -0.5, y);
@@ -128,7 +128,7 @@ void main() {
     vec2 e = vec2(vRest.w, vMore.x), lids = lidsAt(e.x, uGaze.x), q = e - uGaze.yz; vec3 toward = Ts * q.x + Ta * (vMore.w > 0.5 ? -q.y : q.y); float r = length(q), in_ = smoothstep(0.60, 0.50, r), over = lids.x - e.y, below = e.y - lids.y;
     vec4 rays = texture(uVeil, vec2(turnOf(q) * 0.95, 0.31 + r * 0.22)), veins = texture(uVeil, e * vec2(0.55, 1.3) + 0.2);
     float falls = clamp(2.2 * dot(G, uLamp) * sun, 0.0, 1.0), cup = smoothstep(-0.25, 0.75, -dot(toward, uLamp) / max(r, 0.12)) * smoothstep(0.10, 0.34, r), pupil = smoothstep(1.18, 0.72, length(vec2(q.x / 0.250, (q.y + 0.55 * q.x * q.x) / 0.098)));
-    vec3 iris = mix(vec3(0.0150, 0.0105, 0.0080), vec3(0.034, 0.0235, 0.0165) * (0.88 + 0.24 * rays.x), cup * falls) * smoothstep(0.62, 0.45, r) + vec3(0.0045, 0.0052, 0.0060), white = mix(vec3(0.034, 0.027, 0.024), vec3(0.092, 0.066, 0.058), smoothstep(0.55, 0.92, abs(e.x))) * (0.65 + 0.7 * veins.y);
+    vec3 iris = mix(vec3(0.0150, 0.0105, 0.0080), vec3(0.027, 0.0190, 0.0138) * (0.90 + 0.20 * rays.x), cup * falls) * smoothstep(0.62, 0.45, r) + vec3(0.0045, 0.0052, 0.0060), white = mix(vec3(0.034, 0.027, 0.024), vec3(0.092, 0.066, 0.058), smoothstep(0.55, 0.92, abs(e.x))) * (0.65 + 0.7 * veins.y);
     colour = mix(mix(white, iris, in_), vec3(0.0026, 0.0024, 0.0024), pupil * in_);
     // Its lids keep the light off it; where the lower one touches it stands water, and in the corner before it sand.
     float grit = smoothstep(0.50, 0.68, 0.45 * veins.z + 0.75 * smoothstep(-0.60, -0.90, e.x) - 0.12), brink = smoothstep(0.050, 0.012, below); open *= (0.22 + 0.78 * smoothstep(-0.02, 0.36, over)) * smoothstep(-0.06, 0.12, below); sun *= smoothstep(0.00, 0.10 + 0.12 * max(uLamp.y, 0.0), over);
@@ -154,7 +154,7 @@ void main() {
   vec3 light = uSunLight * sun * face, H = normalize(uLamp + V), R = reflect(-V, N), all = colour * (light * rough(N, V) + around(N, open) * clamp(1.0 + 1.20 * (N.y - G.y), 0.50, 1.75));
   // (Thin fins and horn let some of the light through.)
   if (thin > 0.0) all += colour * mix(vec3(1.0, 0.72, 0.50), vec3(1.0), 0.3) * uSunLight * sun * thin * max(-dot(G, uLamp), 0.0) * 0.55;
-  float a2 = max(dull * dull, 0.012), nh = max(dot(N, H), 0.0), q2 = nh * nh * (a2 * a2 - 1.0) + 1.0, rim = pow(1.0 - nv, 5.0), F = shine + (1.0 - shine) * rim * 0.65; vec3 sky = R.y > 0.0 ? airLight(normalize(vec3(R.x, max(R.y, 0.03), R.z))) : uBounce * 0.7;
+  float a2 = max(dull * dull, 0.012), nh = max(dot(N, H), 0.0), q2 = nh * nh * (a2 * a2 - 1.0) + 1.0, rim = pow(1.0 - nv, 5.0), F = shine + (1.0 - shine) * rim * 0.65; vec3 sky = mix(uBounce * 0.7, airLight(normalize(vec3(R.x, max(R.y, 0.03), R.z))), smoothstep(-0.10, 0.14, R.y));
   all += gloss * F * (light * max(nl, 0.0) * min(a2 * a2 / (3.1416 * q2 * q2) * 0.8, 40.0) + mix(around(R, open), sky * open, (1.0 - dull) * (1.0 - dull)));
   oColour = vec4(through(all, vPos, V, dist), 1.0);
 }
