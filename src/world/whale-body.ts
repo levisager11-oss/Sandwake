@@ -1,5 +1,6 @@
 // The whale's body where it is just now: bent along a line of points from its nose to its tail, with its mouth, its fins and its eye as they are at this moment. Whatever touches it, stands on it or looks at it goes by this
 // one line, the graphics card as well (src/render/whale/whale.glsl.ts has the same words once more). No picture in here.
+import { hypot } from "./length";
 import { CORNER, HINGE, LONG, rimAt, SKULL, skinAt, thickAt, wideAt } from "./whale-form";
 
 /** So many points its line has, and so far one lies from the next (m). */
@@ -27,7 +28,7 @@ export const newBody = (): Body => ({ there: false, lies: false, at: new Float64
 /** The one there is, for whoever stands on it or flies into it. */
 export const whale: Body = newBody();
 
-const { abs, hypot, max, min, tan } = Math;
+const { abs, max, min, tan } = Math;
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 

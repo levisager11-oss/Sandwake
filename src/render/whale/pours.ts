@@ -1,6 +1,7 @@
 // The sand that runs off the whale when it comes up: curtains that hang from its flanks, its jaw and its fins and tear as they fall, the clods that fly when the dune bursts, fall and roll, the sand that lies heaped against its skin (heap.ts), and the birds that sat on the sand and are up before it comes. A curtain is made of threads: every so often each
 // place along its edges lets go of some sand, and from then on that only falls. So it hangs behind wherever the body has gone, as water does behind a whale.
 import { AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DynamicDrawUsage, GLSL3, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector4, type IUniform } from "three";
+import { hypot } from "../../world/length";
 import { CORNER, FIN, FLUKE, HINGE, lipAt, lower, trunk, wideAt } from "../../world/whale-form";
 import { DROPS, frameAt, newFrame, type Body } from "../../world/whale-body";
 import { LIT_GLSL } from "../rocks/lit.glsl";
@@ -13,7 +14,7 @@ import { SHADE_GLSL } from "./shade.glsl";
 const ROWS = 26, EVERY = 0.10; export const LUMPS: PerLevel = [60, 100, 160, 220, 320];
 /** So many birds at once, and for so long one sees them (s). */
 const BIRDS = 44, CIRCLE = 15, FLY = 17, ROLLS = 9;
-const { cos, exp, hypot, max, min, PI, random, sin } = Math;
+const { cos, exp, max, min, PI, random, sin } = Math;
 interface Edge { on: "trunk" | "jaw" | "throat" | "fin" | "fluke"; s: number; b: number; h: number; much: number }
 /** Along these edges it lets go of the sand. */
 const LINES: Edge[][] = (() => {

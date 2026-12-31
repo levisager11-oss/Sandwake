@@ -3,7 +3,8 @@
 import { heapUp, ROUND } from "./couriers";
 import { WIND } from "./dunes";
 import { bonesOf, driftsOf, gateOf, MIDDLE, SIZE, tuskOf, WHALES, type Block, type Drift, type Rod, type Sand, type Skeleton } from "./bones-form";
-import { HALL, hypot, SHAPES } from "./bones-shape";
+import { HALL, SHAPES } from "./bones-shape";
+import { hypot } from "./length";
 import { noise } from "./noise";
 import type { Heap, Place } from "./places";
 

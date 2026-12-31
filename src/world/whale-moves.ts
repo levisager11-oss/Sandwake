@@ -1,9 +1,10 @@
 // How the whale moves: how it follows the way its nose has gone, and how it bursts out of a dune. Everything here is a pure function of numbers that can be told to a friend: where, which way, how fast, how long ago. No picture in here.
+import { hypot } from "./length";
 import { APART, KNOTS, settle, type Body } from "./whale-body";
 import { LONG } from "./whale-form";
 import type { Dent, Swell } from "./swell";
 
-const { atan2, cos, exp, hypot, max, min, PI, sin } = Math;
+const { atan2, cos, exp, max, min, PI, sin } = Math;
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k, bell = (x: number): number => exp(-x * x);

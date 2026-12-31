@@ -11,6 +11,7 @@ import { tellSwell } from "./render/sand";
 import type { LandscapeStage } from "./render/stage";
 import { createWhaleModel, type WhaleModel } from "./render/whale";
 import { become, bites, blowhole, lay, lieDown, move, newMind, OVER, seekBed, think, type Heard, type Home, type Mind, type Scar, type Told, type Waters } from "./run/whale";
+import { keptLand } from "./world/kept";
 import { rand2 } from "./world/noise";
 import { calmed, newSwell, swell, swellAt } from "./world/swell";
 import { DROPS, keepsOut, newBody, rides, standOn, whale as solid, type Stand } from "./world/whale-body";
@@ -198,6 +199,7 @@ export function createWhales(o: {
     },
   };
   const ghost = newMind({ x: 0, z: 0, far: 1, yard: 0, sun: false }, 0, 1e7, 1e7, 0), nobody = newBody(); ghost.deep = 30;
-  const sandAt = (x: number, z: number): number => o.land(x, z) + swellAt(x, z, shown);
+  // (For the picture alone: where its skin meets the sand is looked for some five hundred times in every one while it leaps.)
+  const lies = keptLand(o.land, 1.25, 128), sandAt = (x: number, z: number): number => lies(x, z) + swellAt(x, z, shown);
   return whales;
 }

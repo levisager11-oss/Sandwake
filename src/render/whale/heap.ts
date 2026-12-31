@@ -1,12 +1,13 @@
 // Where the whale and the ground meet: the line on its skin at which the sand begins, all round it, found anew as it moves; and how the sand lies heaped against it there. Never a sharp cut: a drift that has blown up against it as
 // long as it sleeps, and a torn ring that boils where it breaks through. (The drift is part of the mesh of falling sand, see pours.ts.)
+import { hypot } from "../../world/length";
 import { frameAt, newFrame, type Body } from "../../world/whale-body";
 import { FLUKE, HINGE, lower, MOUTH, trunk, upper } from "../../world/whale-form";
 import type { PerLevel } from "../stage";
 
 /** Places round it at which that is asked; and points from its skin out over the sand at each. */
 export const STATIONS: PerLevel = [28, 36, 48, 60, 72], ROWS = 6;
-const { abs, hypot, max, min, PI, sign, sin } = Math, clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
+const { abs, max, min, PI, sign, sin } = Math, clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export type Ground = (x: number, z: number) => number;
 /** One place on that line: where it is, which way out of the body (level), which way along its skin upwards; how much sand lies there (0: none), and how much it boils. */
