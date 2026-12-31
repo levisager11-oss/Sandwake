@@ -58,6 +58,14 @@ describe("landing on a ship that flies", () => {
     }
     expect(sum / told.length, "on average: before it was 0.88, and 0.30 at the worst").toBeGreaterThan(0.95);
   }, 60000);
+  it("whoever only wants to get past it, level and beating, is not held up, however low over its deck; whoever rests their wings comes down on it, and gets off again with the next beats", () => {
+    for (const kind of CRAFTS) for (const from of [0, 90, 180]) for (const high of [8, 25, 40]) {
+      const c = comes(kind, LINES[0], from, 240, high, 38), { f, run, ship } = c, way = f.heading, y = f.y, h = quiet(), what = `${kind} from ${from}, ${high} m`; let slow = 99, n = 0, past = false;
+      for (; n < 25 * 120 && !past && !f.crashed; n++) { Object.assign(h, quiet()); steer(f, { yaw: way, pitch: clamp((y - f.y) * 0.02, -0.2, 0.2) }, h); h.beat = !f.seized && f.strain < 0.9 && (f.speed < 40 || f.y < y - 1) ? 1 : 0; runStep(run, f, h, STEP); f.events.length = 0; slow = Math.min(slow, Math.hypot(f.vx, f.vz)); const { x, z } = ship.to(f.t); past = (f.x - x) * Math.sin(way) - (f.z - z) * Math.cos(way) > 150; }
+      expect(past, what).toBe(true); expect(slow, what).toBeGreaterThan(28); expect(Math.abs(f.y - y), what).toBeLessThan(5); expect(run.hull, what).toBe(1);
+    }
+    for (const kind of CRAFTS) { const c = comes(kind, LINES[0], 0, 120, 8, 40); expect(lands(c).ok, kind).toBe(true); const { f, run, ship } = c, h = { ...quiet(), beat: 1 }; for (let n = 0; n < 6 * 120; n++) { runStep(run, f, h, STEP); f.events.length = 0; } expect(f.crashed, kind).toBe(false); const p = of(ship, f); expect(Math.hypot(p.ahead, p.right), kind).toBeGreaterThan(50); }
+  }, 60000);
   it("where a friend stands already one is led down beside them", () => {
     const told: string[] = [];
     for (const kind of CRAFTS) for (const from of [0, 90, 180, 270]) for (const aside of from === 90 ? [4] : from === 270 ? [-4] : [-4, 4]) { const c = comes(kind, LINES[0], from); c.ship.aside = aside; const r = lands(c), p = of(c.ship, c.f); told.push(`${kind} ${from}° ${p.right.toFixed(1)}`); expect(r.ok, `${kind} from ${from}, ${aside}`).toBe(true); expect(r.hull, `${kind} from ${from}, ${aside}`).toBe(1); }

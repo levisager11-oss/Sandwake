@@ -52,6 +52,8 @@ export interface Ship {
 const BELOW = 1.2;
 /** From how far off, and from how far below, one can be helped down onto it (m): no aircraft is helped from farther off anywhere (see `helping`). */
 const NEAR = 380, UNDER = -30;
+/** So fast against the ship (m/s), and so high over its deck (m), beating wings mean that one flies past. */
+const PASSES = 20, PASSES_OVER = 5;
 /** How quickly the way of whoever is helped is bent towards the deck (1/s). */
 const LEADS = 1.6;
 /** How much of what the wings do not carry while they are too slow the help holds up before the rim. */
@@ -118,7 +120,10 @@ export function createShip(line: Passage, began: number): Ship {
       to(f.t); const dx = f.x - at.x, dz = f.z - at.z; if (Math.hypot(dx, dz) > NEAR || f.y - f.spec.stand - at.y < UNDER) return -1;
       // The middle of the deck is free for whoever comes: the place one is led to is that part of its middle line which is nearest, as wide as the deck. Before it and behind it things stand about: over those one comes in higher.
       const sn = Math.sin(at.way), cs = Math.cos(at.way), r = DECK.wide / 2, ahead = dx * sn - dz * cs, along = clamp(ahead, -LEADS_TO, LEADS_TO), { aside } = ship, x = sn * along + cs * aside, z = -cs * along + sn * aside, high = OVER_WARES * smooth(FREE - 2, FREE + 3.5, Math.abs(ahead)) * smooth(DECK.wide / 2 + 9, DECK.wide / 2 + 2, Math.abs(dx * cs + dz * sn));
-      aboard(f); const k = help(g, { x, z, top: planeAt(at, x, z) + high, r }, hands, dt);
+      aboard(f);
+      // Whoever goes on beating, quick and well over it, wants to get past: they are not held. (Too low or too slow for the deck, one beats on the way down as well.)
+      if (hands.beat > 0.6 && !f.onSand && Math.hypot(g.vx, g.vz) > PASSES && g.y - g.spec.stand - planeAt(at, x, z) > PASSES_OVER) { f.held = 0; return 0; }
+      const k = help(g, { x, z, top: planeAt(at, x, z) + high, r }, hands, dt);
       if (k > 0) {
         const px = x - g.x, pz = z - g.z, far = Math.hypot(px, pz) || 1, out = k * smooth(0.3 * r, 1.4 * r, far);
         // A nose that points at a ship is not yet a way that leads to it: the ship goes on meanwhile, and the wind drives one aside. So the way is bent there bit by bit.
