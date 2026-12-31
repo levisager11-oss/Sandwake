@@ -8,7 +8,7 @@ import { HAZE_GLSL } from "./sky";
 import { STREWN_GLSL } from "./slim";
 import { SWELL_GLSL } from "../world/swell";
 import { STORM_AIR_GLSL } from "./storm/air.glsl";
-import { SHADE_GLSL } from "./whale/shade.glsl";
+import { SHADE_GLSL, WAVES_GLSL } from "./whale/shade.glsl";
 
 /** How many places of loose sand are remembered. */
 export const SKIMS = 6;
@@ -102,7 +102,7 @@ Spot spot(int ring, vec2 uv, vec2 px, vec2 py, vec3 V) {
 
 export const FRAGMENT = GROUND_GLSL + /* glsl */`
 #if defined(SWELLS) && !defined(LAND)
-${SWELL_GLSL}${SHADE_GLSL}#endif
+${SWELL_GLSL}${SHADE_GLSL}${WAVES_GLSL}#endif
 void main() {
   vec3 toEye = uEye - vPos;
   float dist = length(toEye);
@@ -128,6 +128,10 @@ void main() {
   vec2 wx = vec2(px.y * uWind.x - px.x * uWind.y, dot(px, uWind)), wy = vec2(py.y * uWind.x - py.x * uWind.y, dot(py, uWind));
   float steep = length(s.slope), down = -dot(s.slope, uWind);
   float slip = smoothstep(0.27, 0.43, steep);
+#if defined(SWELLS) && !defined(LAND)
+  // What it turns over comes up darker, has no ripples, and slides down its steep sides.
+  vec2 turned = vec2(0.0); if (swells(vPos.xz)) { vec4 torn_ = textureGrad(uVeil, vPos.xz / 23.0, px / 23.0, py / 23.0); turned = turnedAt(vPos.xz, torn_.y - 0.5); slip = max(slip, 0.85 * turned.y * smoothstep(0.10, 0.30, steep)); s.sky *= 1.0 - 0.16 * turned.x; }
+#endif
 
   // Clouds of coarser and finer sand, a kilometre and some ten metres wide, and streets of wind.
   vec4 broad = textureGrad(uVeil, w / 1370.0 + uTile[3], wx / 1370.0, wy / 1370.0);
@@ -149,6 +153,9 @@ void main() {
   // Where a pixel holds several whole waves nothing is left of them but their mean: no need to look.
   vec2 lost = smoothstep(2.0, 3.0, waves.xy);
   float calm = (1.0 - slip) * (1.0 - bare);
+#if defined(SWELLS) && !defined(LAND)
+  calm *= 1.0 - 0.88 * turned.x;
+#endif
   // (On the lesser levels the grains end where the widest ripples begin, so that only one of the two is read.)
   float close = uLevel > 1 ? 1.0 - smoothstep(18.0, 55.0, dist) : (1.0 - smoothstep(14.0, 30.0, dist)) * (1.0 - smoothstep(0.0, 0.1, bare));
   float afar = uLevel > 1 ? 1.0 : uLevel == 1 ? smoothstep(30.0, 52.0, dist) : 0.0;
@@ -319,6 +326,9 @@ void main() {
   // Slides leave paler and darker tongues, and close by one sees the single grains.
   sand *= 1.0 + (slides ? streak * 0.17 + (broad.z - 0.5) * 0.30 * (slip * 2.0 - 1.0) : 0.0) + slip * ((tongue.z - 0.5) * 0.26 + (sheet.z - 0.5) * 0.26 + (tongue.w - 0.42) * 0.36 + (sheet.w - 0.42) * 0.36) + (veil.z - 0.5) * 0.14 + (grains.w - 0.5) * 0.42 * close + (grains.z - 0.5) * 0.12 * close;
   sand *= 1.0 + loose * 0.24 + (grit.z - 0.5) * 0.9 * near;
+#if defined(SWELLS) && !defined(LAND)
+  sand *= 1.0 - turned.x * (0.20 + 0.30 * (broad.y - 0.35)) - 0.10 * turned.y;
+#endif
   // Less light gets down between the ripples.
   sand *= (1.0 - calm * fade.x * (0.20 - 0.42 * r1.z)) * (1.0 - calm * fade.y * (0.16 - 0.36 * r2.z));
   if (bare > 0.01) {

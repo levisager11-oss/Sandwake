@@ -1,5 +1,8 @@
 // What the whale and its wave do to the light on the sand, worked out in every point of it: the soft shadow of its body (the only sharp one belongs to one's own aircraft), the dark where it lies in the sand, and the shadow
 // of the wave itself, of which the maps of the ground know nothing.
+import { APART, BROW, PARTS, TAIL, WIDE } from "../../world/swell";
+
+const f = (v: number): string => v.toFixed(4);
 /** So many rods stand for its body: twelve along its line, its lower jaw, its two fins and its fluke. */
 export const RODS = 16;
 export const SHADE_GLSL = /* glsl */`
@@ -16,6 +19,20 @@ vec2 pastWhale(vec3 p) {
     float v = clamp(-dot(q, e) / ee, 0.0, 1.0); c = q + e * v; r = mix(A.w, B.w, v); float d = max(length(c), 0.1); dark = max(dark, min(r * r / (d * d), 1.0) * clamp(0.40 + 0.60 * c.y / d, 0.0, 1.0));
   }
   left_.y = 1.0 - 0.80 * dark; return left_;
+}
+`;
+/** The same for the wave; for this SWELL_GLSL has to be there as well. */
+export const WAVES_GLSL = /* glsl */`
+// Where the whale has turned the sand over: what comes up from below is darker, and there are no ripples in it any more. x: how much of that there is, 0 to 1; y: how steep its brow and its sides are, and slide down before it.
+vec2 turnedAt(vec2 p, float torn) {
+  float much = smoothstep(1.5, 7.0, uSwellB.y); vec2 all = vec2(0.0);
+  if (much > 0.0) {
+    float dx = p.x - uSwellA.x, dz = p.y - uSwellA.y, a = dx * uSwellA.z - dz * uSwellA.w, b0 = dx * uSwellA.w + dz * uSwellA.z, t = max(-a, 0.0), b = b0 - uSwellB.x * t * t * 0.5, c = ${f(APART)} + ${f(PARTS)} * t;
+    float back = exp(-b * b / ${f(WIDE * WIDE)} - a * a / (a > 0.0 ? ${f(BROW * BROW)} : ${f(TAIL * TAIL)})), wake = smoothstep(6.0, 40.0, t) * (1.0 - smoothstep(120.0, 290.0, t)) * exp(-b * b / (c * c * 0.90));
+    all = much * vec2(max(smoothstep(0.10, 0.42, back + 0.30 * torn), 0.85 * smoothstep(0.16, 0.62, wake + 0.55 * torn)), smoothstep(0.12, 0.40, back) * smoothstep(0.98, 0.66, back) * (a > 0.0 ? 1.0 : exp(a / 30.0)));
+  }
+  for (int i = 0; i < 2; i++) { vec4 A = uDentA[i], B = uDentB[i]; float dx = p.x - A.x, dz = p.y - A.y, a = max(abs(dx * A.z - dz * A.w) - B.x, 0.0), b = dx * A.w + dz * A.z, q = sqrt(a * a + b * b) / max(B.y, 1.0), deep = B.z < 0.0 ? smoothstep(3.0, 8.0, -B.z) : smoothstep(0.3, 2.5, max(B.z, B.w)); all = max(all, deep * vec2(smoothstep(2.9, 2.0, q - 0.8 * torn), smoothstep(2.6, 1.9, q) * smoothstep(0.2, 0.7, q))); }
+  return all;
 }
 // Whether the wave stands between a place and the lamp. lean: how the dune itself slopes there.
 float pastWave(vec2 p, vec2 lean) {

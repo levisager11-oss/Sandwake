@@ -16,7 +16,7 @@ export const REACH = 320, DENTED = 170;
 export function calmed(s: Swell = swell): void { s.high = s.speed = s.rises = 0; for (const d of s.dents) d.deep = d.rim = d.goes = d.sinks = d.grows = 0; }
 
 /** Half its width; its brow, its tail; the wake: how far its ridges stand apart at first and how fast they part, how wide they are, how wide the trough; how high ridges and trough are, for each metre of the wave; and where the wake begins and ends. */
-const WIDE = 22, BROW = 18, TAIL = 46, APART = 12, PARTS = 0.32, RIDGE = 7, TROUGH = 9, RISES = 0.17, SINKS = 0.11, WAKE = [10, 60, 150, 260] as const;
+export const WIDE = 22, BROW = 18, TAIL = 46, APART = 12, PARTS = 0.32; const RIDGE = 7, TROUGH = 9, RISES = 0.17, SINKS = 0.11, WAKE = [10, 60, 150, 260] as const;
 /** Its crest is no line drawn with a ruler: it wavers so far to the sides (m), and is so much higher and lower in places. */
 const WAVERS = 2.4, UNEVEN = 0.07;
 /** A rim lies so many widths off, and is so wide. */

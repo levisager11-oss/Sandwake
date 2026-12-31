@@ -1240,7 +1240,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     mood.heat = 0.35 * high + 0.65 * high * high; mood.time = seen.t; mood.cabin = cockpit.inside || away > 0 ? 1 : 0;
     // (After the storm fine dust hangs in the air for a while, and every ray of the sun shows in it.)
     mood.dust = flying && !calm && !run.end ? Math.max(0.25 * smooth(2500, 300, run.ahead), run.inside, 0.75 * run.calm / CALM) * (1 - 0.85 * gloom) : 0;
-    stage.dim.sun = storm.sun * whales.shade(seen.x, seen.y, seen.z); stage.dim.sky = 1 - storm.gloom;
+    stage.dim.sun = storm.sun * whales.shade(seen.x, seen.y, seen.z); stage.dim.sky = (1 - storm.gloom) * (1 - 0.4 * whales.pelts);
     rocks.update(seen.x, seen.z, stage.origin, tables, seen.t, dt);
     bridges.update(seen.x, seen.z, stage.origin, dt);
     havens.update(course.way?.to ?? null, course.from, seen.x, seen.z, stage.origin, seen.t, dt, seen.y);
@@ -1255,7 +1255,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     for (const [q, m] of laid) m.position.set(q.x - stage.origin.x, q.y, q.z - stage.origin.z);
     if (cockpit.inside) {
       const { raid } = course, to = run.free && chosen || run.goal, dx = to.x - seen.x, dz = to.z - seen.z;
-      cockpit.show(seen, hands, { glass: chase.glass, ahead: calm ? Infinity : Math.max(0, run.ahead), inside: calm ? 0 : run.inside, goal: turnTo(seen.heading, Math.atan2(dx, -dz)), way: Math.hypot(dx, dz), lock: raid?.lock.share ?? 0, darts: raid?.left ?? 2, dark: Math.max(1 - smooth(5.9, 7, stage.time) * smooth(18.2, 17.1, stage.time), storm.gloom) }, dt);
+      cockpit.show(seen, hands, { glass: chase.glass, ahead: calm ? Infinity : Math.max(0, run.ahead), inside: Math.max(calm ? 0 : run.inside, 0.7 * whales.pelts), goal: turnTo(seen.heading, Math.atan2(dx, -dz)), way: Math.hypot(dx, dz), lock: raid?.lock.share ?? 0, darts: raid?.left ?? 2, dark: Math.max(1 - smooth(5.9, 7, stage.time) * smooth(18.2, 17.1, stage.time), storm.gloom) }, dt);
     }
     body.group.updateMatrixWorld(); if (mode !== "together") towed.show(body, seen.t, dt);
     if (dt > 0) trails.update(seen, body.tips, body.group, stage.origin, stage.dim, seen.t);

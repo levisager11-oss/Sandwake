@@ -3,7 +3,7 @@
 import type { Way } from "./haul";
 
 /** What is heard of it all the time (see WhaleHeard in src/whales.ts). */
-export interface Deep { far: number; side: number; restless: number; wave: number; roars: number; asleep: number; breath: number }
+export interface Deep { far: number; side: number; restless: number; wave: number; roars: number; asleep: number; breath: number; pelts: number }
 export type WhaleCry = "hears" | "forgets" | "below" | "swells" | "breaks" | "strikes" | "gone" | "leads" | "home" | "lies" | "wakes" | "dives" | "shuts" | "blows" | "peeks";
 export interface WhaleSound { step(w: Way, d: Deep | null, dt: number): void; cry(w: Way, what: WhaleCry, far: number, side: number): void }
 
@@ -11,7 +11,9 @@ const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b
 interface Bed { ctx: BaseAudioContext; hum: GainNode; tones: { o: OscillatorNode; g: GainNode; base: number }[]; beats: GainNode; rush: GainNode; rushTone: BiquadFilterNode; roar: GainNode; roarTone: BiquadFilterNode; pan: StereoPannerNode }
 
 export function createWhaleSound(): WhaleSound {
-  let bed: Bed | null = null, t0 = 0, quiet = 0;
+  let bed: Bed | null = null, t0 = 0, quiet = 0, owed = 0;
+  /** One handful of sand against the glass: so short that one hears a tick, and many of them rattle. */
+  function tick({ ctx, out, hiss }: Way, much: number): void { const t = ctx.currentTime + some(0, 0.05), s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner(), long = some(0.012, 0.045); s.buffer = hiss; s.playbackRate.value = some(1.8, 3.2); f.type = "bandpass"; f.frequency.value = some(1900, 6800); f.Q.value = some(1.5, 5); p.pan.value = some(-0.8, 0.8); g.gain.setValueAtTime(some(3, 11) * much, t); g.gain.exponentialRampToValueAtTime(0.0005, t + long); s.connect(f).connect(g).connect(p).connect(out); s.start(t, Math.random() * 4); s.stop(t + long + 0.01); }
   function lay({ ctx, out, hiss }: Way): Bed {
     const pan = ctx.createStereoPanner(), hum = ctx.createGain(), beats = ctx.createGain(); pan.connect(out); hum.gain.value = 0; beats.gain.value = 1; hum.connect(beats).connect(pan);
     // The hum: tones that lie so close together that they beat against each other, slowly, like something huge that breathes; and their octaves, for loudspeakers that know nothing of the deep ones.
@@ -38,7 +40,8 @@ export function createWhaleSound(): WhaleSound {
   return {
     step(w, d, dt) {
       if (!d) { if (bed) { quiet += dt; for (const g of [bed.hum, bed.rush, bed.roar]) g.gain.setTargetAtTime(0, w.ctx.currentTime, 0.4); if (quiet > 4) { for (const { o } of bed.tones) o.stop(); bed.pan.disconnect(); bed = null; } } return; }
-      quiet = 0; if (bed && bed.ctx !== w.ctx) bed = null; bed ??= lay(w); t0 += dt; const t = w.ctx.currentTime, to = (p: AudioParam, v: number, time = 0.25): void => { p.setTargetAtTime(v, t, time); }, near = 1 / (1 + (d.far / 260) ** 1.5), felt = 1 / (1 + (d.far / 700) ** 2);
+      quiet = 0; if (d.pelts > 0.04) { owed = Math.min(6, owed + dt * 75 * d.pelts); while (owed >= 1) { owed--; tick(w, d.pelts); } }
+      if (bed && bed.ctx !== w.ctx) bed = null; bed ??= lay(w); t0 += dt; const t = w.ctx.currentTime, to = (p: AudioParam, v: number, time = 0.25): void => { p.setTargetAtTime(v, t, time); }, near = 1 / (1 + (d.far / 260) ** 1.5), felt = 1 / (1 + (d.far / 700) ** 2);
       // It holds its breath, right before it breaks out: for a fifth of a second nothing is heard of it at all.
       if (d.roars < 0) { for (const g of [bed.hum, bed.rush, bed.roar]) g.gain.setTargetAtTime(0, t, 0.025); return; }
       // The hum carries far through the sand, the rush of the wave only as far as one sees it. (All that is soft: what it does has to stand out from it. Measured on dev/whale.html, `hear`.)

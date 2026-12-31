@@ -22,6 +22,7 @@ export interface WhaleModel {
   show(m: Mind, b: Body, o: { t: number; dt: number; rests?: number; ground(x: number, z: number): number }): void;
   /** Dust and falling sand go on by themselves, also when the whale is gone. */ goOn(t: number, dt: number): void;
   /** It blows: a fountain of sand. */ fountain(x: number, y: number, z: number, hard: number, t: number): void;
+  /** Sand flies past whoever is that near, and against their glass: `f`, how fast they go; `much`, 0 to 1. */ hail(f: { x: number; y: number; z: number; vx: number; vy: number; vz: number }, much: number, dt: number): void;
   hide(): void; dispose(): void;
   readonly numbers: { triangles: number; points: number; steps: number; longest: number; bytes: number };
 }
@@ -32,7 +33,7 @@ export function createWhaleModel(stage: LandscapeStage, sand: Record<string, IUn
   const own: Record<string, IUniform> = { uKnot: { value: knots }, uOver: { value: over }, uSkull: { value: skull }, uMouth: { value: new Vector4() }, uFins: { value: [new Vector4(), new Vector4()] }, uFluke: { value: [0, 0] }, uHide: { value: null }, uPores: { value: null }, uFlow: { value: new Vector4(1, 0, 0, 0) }, uGaze: { value: new Vector4() }, uBlock: { value: blocks }, uRoll: { value: 0 }, uFine: { value: 1 } };
   const material = new ShaderMaterial({ name: "whale", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...sand, ...own } });
   const pours = createPours(sand, level0), dust = createBillows(stage.light, stage.uniforms.uSoot as IUniform, level0), act = createAct(dust, pours), floats = new Group(), gaze = createGaze(), watcher = { x: 0, y: 0, z: 0 }; group.add(pours.mesh); floats.add(dust.mesh);
-  let level = level0, body: Mesh<BufferGeometry, ShaderMaterial> | null = null, work: Generator<undefined, void> | null = null, ready = false, ran = 0; const skins: DataTexture[] = [], f = newFrame(), numbers = { triangles: 0, points: 0, steps: 0, longest: 0, bytes: 0 };
+  let level = level0, body: Mesh<BufferGeometry, ShaderMaterial> | null = null, work: Generator<undefined, void> | null = null, ready = false, ran = 0, soil: (x: number, z: number) => number = () => 0; const skins: DataTexture[] = [], f = newFrame(), numbers = { triangles: 0, points: 0, steps: 0, longest: 0, bytes: 0 };
   function* make(): Generator<undefined, void> {
     if (!skins.length) { const sharp = Math.min(8, stage.renderer.capabilities.getMaxAnisotropy()); skins.push(yield* paintPores(sharp)); own.uPores.value = skins[0]; skins.push(yield* paintHide(sharp)); own.uHide.value = skins[1]; }
     const g = yield* build(level); yield; const mesh = body = new Mesh(g, material); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.visible = false; mesh.renderOrder = -1.5; group.add(mesh); numbers.triangles = g.index!.count / 3; numbers.points = g.attributes.position.count; numbers.bytes = 4 * 4 / 3 * (512 * 512 + 1024 * 512) + Object.values(g.attributes).reduce((n, a) => n + a.array.byteLength, 0) + g.index!.array.byteLength;
@@ -47,9 +48,10 @@ export function createWhaleModel(stage: LandscapeStage, sand: Record<string, IUn
       const until = performance.now() + ms; do { const from = performance.now(), r = work.next(), took = performance.now() - from; numbers.steps++; if (took > numbers.longest) numbers.longest = took; if (r.done) { work = null; break; } } while (performance.now() < until); return false;
     },
     setLevel(next) { if (next === level) return; level = next; pours.setLevel(level); dust.setLevel(level); own.uFine.value = level > 0 ? 1 : 0; work = null; ready = false; if (body) { group.remove(body); body.geometry.dispose(); body = null; } },
-    goOn(t) { dust.show(t, stage.origin, stage.dim); }, fountain(x, y, z, hard, t) { act.fountain(x, y, z, hard, t, stage.origin); },
+    goOn(t) { dust.show(t, stage.origin, stage.dim); }, fountain(x, y, z, hard, t) { act.fountain(x, y, z, hard, t, stage.origin, soil); },
+    hail(f, much, dt) { if (ready) act.hail(f, much, dt); },
     show(m, b, { t, dt, rests = m.mood === "sleeps" || m.mood === "wakes" ? 0.9 : 0.5 * b.sheds, ground }) {
-      if (ready) { dust.show(t, stage.origin, stage.dim); pours.step(b, t, dt, stage.origin, ground); act.step(m, b, t, dt, stage.origin, ground); }
+      soil = ground; if (ready) { dust.show(t, stage.origin, stage.dim); pours.step(b, t, dt, stage.origin, ground); act.step(m, b, t, dt, stage.origin, ground); }
       if (!body || !ready || !b.there) { model.hide(); return; } const { origin } = stage, k0 = b.skull; ran += dt * 10;
       for (let k = 0; k < KNOTS; k++) { const i = k * 3, x = b.at[i], y = b.at[i + 1], z = b.at[i + 2]; knots[k].set(x - origin.x, y, z - origin.z, k % 4 === 0 ? stage.lit(x, Math.max(y, ground(x, z)) + 5, z) : 0); over[k].set(b.over[i], b.over[i + 1], b.over[i + 2], ground(x, z)); }
       for (let k = 0; k < KNOTS; k++) { const a = Math.floor(k / 4) * 4, c = Math.min(KNOTS - 1, a + 4); if (k !== a) knots[k].w = knots[a].w + (knots[c].w - knots[a].w) * (k - a) / 4; }
