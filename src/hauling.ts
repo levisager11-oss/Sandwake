@@ -59,7 +59,7 @@ export function createHauling(o: { crew: Crew; flight(): Flight; mine(): string 
     for (const p of o.crew.people.values()) {
       const g = p.friend; if (p.me || !g?.there || g.silent > QUIET || p.facts.leg !== n || p.id === me) continue;
       const flying = p.facts.doing === "flies" || p.facts.doing === "lands" || p.facts.doing === "arrived";
-      list.push({ id: p.facts.doing === "flies" && p.facts.of || p.id, kind: g.kind, x: g.f.x, y: g.f.y, z: g.f.z, vx: g.f.vx, vy: g.f.vy, vz: g.f.vz, holds: flying && p.facts.holds && !g.f.crashed });
+      list.push({ id: p.facts.doing === "flies" && p.facts.of || p.id, kind: g.kind, x: g.f.x, y: g.f.y, z: g.f.z, vx: g.f.vx, vy: g.f.vy, vz: g.f.vz, holds: flying && !p.facts.eaten && p.facts.holds && !g.f.crashed });
     }
     return list;
   }

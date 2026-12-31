@@ -12,8 +12,10 @@ import type { Load, Rope } from "../../run/load";
 import { noise, rand2 } from "../../world/noise";
 
 const MOST = 4;
-/** Joints along a rope, and along each of the two legs in which it ends; how thick it is (m), and from how far on it is drawn a little stouter, so that it does not flicker (m for every metre away). */
-const LINKS = 18, LEG = 3, THICK = 0.027, STOUT = 0.0011;
+/** Joints along a rope, and along each of the two legs in which it ends; how thick it is (m), and from how far on it is drawn a little stouter, so that it does not flicker and one sees it on a phone, too (m for every metre away: some pixel and a half). */
+const LINKS = 18, LEG = 3, THICK = 0.03, STOUT = 0.0028;
+/** It shines a little by itself: by day nobody sees that, by night it is as if the moon ran along it. */
+const GLEAM = 0.75, SHINES = 0.7;
 const EACH = LINKS + 2 * LEG;
 /** So far below the shoulders the two legs meet (m). */
 const DOWN = 4.6;
@@ -38,14 +40,16 @@ export interface Ropes {
 }
 
 function build(): Solid {
-  const s = new Solid(FULL), cell = { ...CELLS.canvas, metres: 1.1 };
+  const s = new Solid(FULL), cell = { ...CELLS.canvas, metres: 1.1 }; s.glow = SHINES;
   const cord = (base: number, joints: number, thick: number, sides: number): void => {
     s.cell = cell; s.home(); s.bend = (x) => { const j = Math.min(joints - 2, Math.max(0, Math.floor(x + 1e-6))); return { bone: base + j, next: Math.min(1, Math.max(0, x - j)) }; };
     const rings = (joints - 1) * 2;
     s.sheet(sides, rings, (i, k, out) => { const x = k / rings * (joints - 1), a = i / sides * 2 * Math.PI, q = thick * (1 + 0.12 * Math.cos(3 * a + x * 9)); out[0] = x; out[1] = Math.cos(a) * q; out[2] = Math.sin(a) * q; }, s.spread(sides, rings, 1, 0.12), false, (i, k) => 0.66 + 0.34 * Math.max(0, Math.cos(3 * (i / sides * 2 * Math.PI) + k * 2.1)));
     s.bend = null;
   };
-  for (let r = 0; r < MOST; r++) { cord(r * EACH, LINKS, THICK, 6); for (let e = 0; e < 2; e++) cord(r * EACH + LINKS + e * LEG, LEG, THICK * 0.72, 5); }
+  for (let r = 0; r < MOST; r++) { cord(r * EACH, LINKS, THICK, 6); for (let e = 0; e < 2; e++) cord(r * EACH + LINKS + e * LEG, LEG, THICK * 0.72, 4);
+    // At its end, over the ring, hangs a small lamp: by night one sees by that where the load is.
+    s.cell = CELLS.horn; s.glow = 1; s.bone = r * EACH + LINKS - 2; s.home().turned([{ x: LINKS - 1.62, r: 0.025 }, { x: LINKS - 1.46, r: 0.08 }, { x: LINKS - 1.3, r: 0.025 }], 4, false); s.glow = SHINES; }
   return s;
 }
 
@@ -119,6 +123,7 @@ export function createRopes(): Ropes {
         const paint = { map: dress[0], form: dress[1] };
         if (mesh) { (mesh.material as { dispose(): void }).dispose(); mesh.material = metalMaterial(paint, seen); }
         else { mesh = new SkinnedMesh(body, metalMaterial(paint, seen)); mesh.bindMode = "detached"; mesh.skeleton = joints; mesh.boundingBox = new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1)); mesh.boundingSphere = new Sphere(new Vector3(), 2); mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = false; }
+        const { material: m } = mesh as unknown as { material: ReturnType<typeof metalMaterial> }; m.emissive.setRGB(1, 0.93, 0.8); m.emissiveIntensity = GLEAM;
         worn = dress[0];
       }
       load.ropes.forEach((rope, n) => {

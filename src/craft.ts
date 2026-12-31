@@ -29,8 +29,8 @@ export interface Hangar {
   fetch(kind: Craft): boolean;
   /** One is being made ready just now. */
   readonly busy: boolean;
-  /** What `worn` says has changed: the one that is there is given its new sail, a little in every picture. */
-  rig(kind: Craft): void;
+  /** What `worn` says has changed: the one that is there is given its new sail, a little in every picture. `soon`: somebody has just touched it and looks: half a second instead of two. */
+  rig(kind: Craft, soon?: boolean): void;
   /** Lets go of all but these. */
   keep(...models: CraftModel[]): void;
   setLevel(level: number): void;
@@ -38,6 +38,8 @@ export interface Hangar {
   readonly took: Record<Craft, number>;
 }
 
+/** So long may be painted in one picture while somebody waits for it (ms). */
+const SOON = 10;
 /** `worn`: the sail each of them wears, or null for the cloth it was built with. */
 export function createHangar(scene: Scene, renderer: WebGLRenderer, level: number, worn: (kind: Craft) => SailId | null = () => null): Hangar {
   const here = new Map<Craft, CraftModel>(), wears = new Map<Craft, SailId | null>();
@@ -77,14 +79,14 @@ export function createHangar(scene: Scene, renderer: WebGLRenderer, level: numbe
       void mine.work.ready.then((model) => { if (!model) return; if (coming !== mine) { model.dispose(); return; } coming = null; place(kind, model, sail); });
       return false;
     },
-    rig(kind) {
+    rig(kind, soon) {
       const m = here.get(kind), sail = worn(kind);
       owing.delete(kind);
       if (!m) return;
       if (painting && painting.kind !== kind) owing.add(painting.kind);
       lay();
       if (wears.get(kind) === sail) { next(); return; }
-      const work = changeSail(m, sail), mine = painting = { kind, work };
+      const work = changeSail(m, sail, soon ? SOON : undefined), mine = painting = { kind, work };
       void work.ready.then((done) => { if (done) wears.set(kind, sail); if (painting === mine) { painting = null; next(); } });
     },
     keep(...models) {

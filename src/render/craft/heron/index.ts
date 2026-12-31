@@ -56,7 +56,7 @@ export const HERON_KIT: Kit = {
     { kind: "cable", joint: BODY, path: along(BODY_FORM, [1.66, 1.12], [2.5, 0.95], 0.05, LINKS), out: [0.85, 0.5, 0], long: 1.25, thick: 0.017 },
   ],
   hitches: hitches(BODY_FORM, [[-2.78, Math.PI], [3.3, Math.PI], [-0.72, 2.25]], 0.02),
-  pillion: PILLION,
+  pillion: PILLION, pet: { z: 0.95, behind: 2.25, k: 1.2, top: (z) => section(z).top },
   lid: LID, deep: 0.52,
   seen: 0.042, away: 10,
   reach: { x: 7.6, low: -1.6, high: 1.4, front: -4.2, rear: 6 },

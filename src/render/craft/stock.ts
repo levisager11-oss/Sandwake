@@ -2,9 +2,10 @@
 import { CELLS } from "./cells";
 import { buildSores } from "./harm";
 import { buildRings } from "./hitch";
-import { sideOf } from "./joints";
+import { petAt, sideOf } from "./joints";
 import type { Kit } from "./kit";
 import type { Painted } from "./paint";
+import { buildPet } from "./pet";
 import { buildPillion } from "./pillion";
 import type { SailId } from "./sails";
 import { createSkin, type Skin } from "./skin";
@@ -42,6 +43,7 @@ export function* makeStock(kit: Kit, fine: boolean, sail: SailId | null): Genera
     if (kit.hitches && detail !== CAST) buildRings(solid, kit.hitches, CELLS);
     yield;
     if (kit.pillion) yield* buildPillion(solid, kit.pillion, CELLS);
+    if (kit.pet) buildPet(solid, CELLS, petAt(bones.ribs.length, kit.ropes.length));
     yield;
   }
   const cast = forms.pop()!, body = forms[0].castBy(cast).geometry();

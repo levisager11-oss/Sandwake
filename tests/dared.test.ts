@@ -5,6 +5,7 @@ import { createCourse } from "../src/course";
 import { createFlight, type Flight } from "../src/flight/flight";
 import { HERON } from "../src/flight/spec";
 import { DARES, hasten } from "../src/run/dares";
+import { closeTo } from "../src/run/again";
 import { dayOf, WAYS_FROM, type Day } from "../src/run/day";
 import { firstWay, gap, haste, type StrongId, type Way } from "../src/run/journey";
 import { stranded } from "../src/run/tasks";
@@ -57,7 +58,7 @@ describe("a way that has been chosen", () => {
       const w = g.choose(leg % 2 ? 1 : 2); expect(w.task.type).not.toBe("carry"); expect(w.task.type).not.toBe(last); last = w.task.type;
       // (Somebody who is stranded is no freight: they are paid for beside the cargo, once they sit behind one.)
       if (w.task.type === "rescue") { expect(g.course.freight).toBe(null); g.fly(3); g.course.host(true); g.land(); expect(g.plate!.saved).toBe(w.pays - w.cargo.worth); expect(g.plate!.brought).toBeGreaterThan(0); continue; }
-      expect(g.course.freight!.task).toBe(w.task); expect(g.course.load === null).toBe(w.task.type === "rope");
+      expect(g.course.freight!.task).toBe(w.task); expect(g.course.load === null).toBe(w.task.type === "rope" || w.task.type === "animal"); /* (What hangs on a rope is not lashed on, and the calf has its basket.) */
       g.fly(3); const { state } = g.course.freight!.cargo; g.land(); expect(g.plate!.brought).toBeGreaterThan(0.6 * w.pays * state); expect(g.plate!.brought).toBeLessThanOrEqual(w.pays); expect(g.plate!.what).toBe(w.task.type === "clock" || w.task.type === "rope" ? w.task.what : w.task.type);
     }
   }, 60000);
@@ -98,6 +99,16 @@ describe("a way that has been chosen", () => {
       const g = setting(); g.course.begin(); g.land(); g.choose(danger); g.fly(4); g.crash(); g.course.aim(g.f.x, g.f.z, 2.2); expect(g.course.way!.to).toBe(firstWay(g.f.x, g.f.z, 2.2, danger === 2)!.to);
       Object.assign(g.f, createFlight(HERON, { x: g.f.x, z: g.f.z, y: height(g.f.x, g.f.z) + 160, heading: 2.2, speed: 40 })); g.course.reborn(); g.wait(0.1, 1); expect(g.course.legs).toBe(0); expect(g.course.run.end).toBe(null); expect(g.course.way!.danger).toBe(0); g.land(); g.wait(0.1, 1); g.pick(0); expect(g.on).toBe(danger === 2 ? 2 : undefined);
       g.pick(0); g.land(); g.wait(0.1, 1); g.pick(0); expect(g.on).toBe(undefined);
+    }
+  }, 60000);
+  it("and it waits there: however long somebody looks at the plate, the haven is a minute away, and the storm behind them", () => {
+    for (const seconds of [3, 25, 90, 240]) {
+      const g = setting(); g.course.begin(); g.land(); g.choose(2); g.fly(4); g.crash(); expect(g.course.hurries).toBe(true);
+      const at = closeTo(g.f.x, g.f.z)!; Object.assign(g.f, createFlight(HERON, { x: at.x, z: at.z, y: height(at.x, at.z) + 160, heading: at.heading, speed: 40 })); g.course.aim(at.x, at.z, at.heading); g.course.reborn(); const { to } = g.course.way!;
+      // (Nobody flies it: it turns as such a one does, some twenty degrees a second.)
+      for (let t = 0; t < seconds; t += 0.1) { const want = g.course.idle(0.1)!, off = Math.atan2(Math.sin(want - g.f.heading), Math.cos(want - g.f.heading)); g.f.heading += Math.max(-0.035, Math.min(0.035, off)); g.f.x += Math.sin(g.f.heading) * 4.5; g.f.z -= Math.cos(g.f.heading) * 4.5; }
+      const far = Math.hypot(to.x - g.f.x, to.z - g.f.z); expect(far, seconds + " s").toBeGreaterThan(1700); expect(far, seconds + " s").toBeLessThan(4200);
+      g.wait(0.1, 1); expect(g.course.run.end).toBe(null); expect(g.course.way!.to, seconds + " s").toBe(to); const a = Math.atan2(to.x - g.f.x, -(to.z - g.f.z)); expect(Math.cos(g.course.run.storm.heading - a)).toBeGreaterThan(0.999);
     }
   }, 60000);
   it("and nearer it is: about half as far, never next door", () => {

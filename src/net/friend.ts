@@ -35,11 +35,13 @@ export interface Friend {
 }
 
 export function createFriend(world: World): Friend {
-  let kind: Craft = "heron", sail: SailId | null = null, last = -1, there = false, jumps = false, jumped = false, heard = 0, silent = 0, off = 0, age = 0, melts = MELTS;
+  let kind: Craft = "heron", sail: SailId | null = null, last = -1, there = false, jumps = false, jumped = false, heard = 0, silent = 0, off = 0, age = 0, melts = MELTS, stands = false;
   /** Where the guess has it, and what one sees: the difference melts. */
   let real = createFlight(SPECS.heron, { x: 0, y: 0, z: 0, heading: 0, speed: 0 }), f = { ...real };
   const hands: Controls = { x: 0, y: 0, beat: 0, fold: 0 }, melt = createMelt();
   function on(dt: number): void {
+    // (On the deck of the trader's ship they stand: in the world as it is known here there is nothing under them but the sand far below, and they would fall there with spread wings.)
+    if (stands) { real.t += dt; real.rest += dt; return; }
     for (let left = dt; left > 1e-6; left -= STEP) step(real, hands, world, Math.min(left, STEP));
     real.events.length = 0;
   }
@@ -55,7 +57,7 @@ export function createFriend(world: World): Friend {
     get silent() { return silent; }, get off() { return off; }, get jumped() { return jumped; },
     hear(w, ago, now) {
       if (w.n <= last) return;
-      last = w.n; heard = now; sail = w.s;
+      last = w.n; heard = now; sail = w.s; stands = !!w.p?.deck;
       age += (ago / 1000 - age) * (there ? 0.15 : 1); melts = MELTS * FRESH / Math.max(FRESH, age);
       if (w.k !== kind || !there) { kind = w.k; real = { ...real, spec: SPECS[kind], events: [] }; f = { ...real, events: [] }; }
       onTo(now); melt.show(real, f);

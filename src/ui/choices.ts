@@ -7,6 +7,8 @@ export interface Choice {
   /** Shown as a small round of cloth in these colours instead of words; `text` is then what it is called. */
   cloth?: readonly string[];
   here?: boolean; locked?: boolean;
+  /** Of a cloth: what one has done for it. */
+  says?: string;
   pick(): void;
 }
 /** The sails as rounds of cloth: what one sees of each from afar. */
@@ -21,25 +23,34 @@ export const CLOTH: Record<Craft | SailId, readonly string[]> = {
 };
 /** From more rounds than these on they move closer together: whoever has earned everything has ten. */
 const MANY = 6;
+/** So long the plate steps aside once one has touched a sail (ms): one wants to see it, and it lies right before the wings. */
+const LOOKS = 6500;
 export interface Choices { show(list: readonly Choice[]): void }
 
 export function createChoices(title: HTMLElement): Choices {
   const row = document.createElement("div");
   row.className = "choices"; title.append(row);
+  const told = document.createElement("p"), what = document.createElement("b"), why = document.createElement("span"); told.className = "worn"; told.setAttribute("role", "status"); told.append(what, why); let since: ReturnType<typeof setTimeout> | undefined;
+  /** Null: the plate is there again. */
+  const looks = (c: Choice | null): void => { clearTimeout(since); title.classList.toggle("looks", !!c); if (!c) return; what.textContent = c.text; why.textContent = c.says ?? ""; since = setTimeout(() => looks(null), LOOKS); };
+  // (Whoever goes on to another aircraft or another way, or opens anything, has seen enough.)
+  title.addEventListener("click", (e) => { if (!e.composedPath().includes(row)) looks(null); }); // (The rounds are made anew with every touch: the one that was touched is no longer in there.)
+  let whose = "";
   return {
     show(list) {
+      const own = list.find((c) => c.cloth)?.cloth?.join() ?? ""; if (own !== whose) { whose = own; looks(null); }
       row.hidden = !list.length; title.classList.toggle("choosing", !row.hidden);
       const button = (c: Choice): HTMLButtonElement => {
         const b = document.createElement("button"); b.type = "button";
         if (c.cloth) { const i = document.createElement("i"); const m = c.cloth.length; // (dyed, so without a sharp edge, and with threads in it)
           i.style.background = `repeating-linear-gradient(28deg, #0000 0 1.5px, #0002 1.5px 2px), linear-gradient(115deg, ${c.cloth.map((k, n) => `${k} ${n / m * 100 + (n ? 7 : 0)}% ${(n + 1) / m * 100 - (n < m - 1 ? 7 : 0)}%`).join(", ")})`; b.append(i); b.className = "cloth"; b.setAttribute("aria-label", c.text); b.title = c.text; } else b.textContent = c.text;
         b.classList.toggle("here", !!c.here); b.classList.toggle("locked", !!c.locked);
-        b.addEventListener("click", () => { b.blur(); c.pick(); });
+        b.addEventListener("click", () => { b.blur(); if (c.cloth) looks(c.locked ? null : c); c.pick(); });
         return b;
       };
       // The rounds stay together and so do the words: where there is no room for all in one line, no word is left among the cloths.
       const cloths = list.filter((c) => c.cloth), words = list.filter((c) => !c.cloth);
-      row.replaceChildren(...([["cloths" + (cloths.length > MANY ? " many" : ""), cloths], ["words", words]] as const).flatMap(([name, part]) => { if (!part.length) return []; const s = document.createElement("span"); s.className = name; s.append(...part.map(button)); return [s]; }));
+      row.replaceChildren(...([["cloths" + (cloths.length > MANY ? " many" : ""), cloths], ["words", words]] as const).flatMap(([name, part]) => { if (!part.length) return []; const s = document.createElement("span"); s.className = name; s.append(...part.map(button)); return [s]; }), told);
     },
   };
 }
