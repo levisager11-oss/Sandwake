@@ -2,6 +2,7 @@
 // In its back is the hole through which it breathes: a shaft of white daylight falls through it onto the sand. Its floor is wet, and the ribs stand in it upside down.
 import { Vector3, Vector4 } from "three";
 import { BEAT_GLSL } from "../../inside/whale/clock";
+import { BACK_GLSL, FOLD, LAID } from "../../inside/whale/mouths";
 import { BAY, BELLY, BLOW, BLOW_AT, POOL, SHAFT } from "../../inside/whale/shape";
 import { UNDER_GLSL, underUniforms } from "./guests.glsl";
 import { CAGE_GLSL, lanternUniforms } from "./lantern.glsl";
@@ -24,11 +25,11 @@ const vec3 BLOW = ${v3(BLOW_AT)}, FALLS = ${v3(SHAFT)}, POOL = ${v3(POOL)};
 vec2 halfOf(float t) { return vec2(${f(BLOW.wide * 0.80)} * (0.10 + 0.90 * uBelly.z), ${f(BLOW.long * 0.72)} * (0.45 + 0.55 * min(1.0, uBelly.z * 2.0))) + 0.052 * t; }
 vec2 inShaft(vec3 p) { vec3 X = normalize(cross(FALLS, vec3(0.0, 0.0, 1.0))), Z = cross(X, FALLS), d = p - BLOW; float t = -dot(d, FALLS); vec2 q = vec2(dot(d, X), dot(d, Z)); float a = turnOf(q), r = 1.0 + 0.08 * sin(3.0 * a + 0.8) + 0.05 * sin(5.0 * a + 2.1); return vec2(length(q / halfOf(t)) / r, t); }
 `;
-const HEAD = CAGE_GLSL + UNDER_GLSL + GRIT + "uniform vec4 uBelly; uniform vec3 uOut;\n" + SHAFT_GLSL + /* glsl */`/** What gets through skin that is so thick: thin, it is amber; thick, a red that is nearly none. */
+const HEAD = CAGE_GLSL + UNDER_GLSL + GRIT + "uniform vec4 uBelly; uniform vec3 uOut;\n" + SHAFT_GLSL + BACK_GLSL + /* glsl */`/** What gets through skin that is so thick: thin, it is amber; thick, a red that is nearly none. */
 vec3 through_(float thick) { return exp(-thick * vec3(0.74, 2.45, 4.10)); }
 /** How bright it is behind the skin there: by how far round from the spine (radians), and where along it. Dunes go by above it. */
 float behind_(float a, float z) {
-  float l = 0.17 + 1.06 * exp(-(a - 0.62) * (a - 0.62) * 1.384) + 0.26 * exp(-(a + 0.95) * (a + 0.95) * 1.5625), p = z * 0.23 + 0.35 * a + uBelly.y, dune = 0.5 + 0.30 * sin(p) + 0.20 * sin(p * 2.3 + 1.0 + 0.6 * a) ; return l * mix(0.50, 1.18, smoothstep(0.10, 0.80, dune)) * (1.0 - 0.35 * smoothstep(13.0, 20.5, abs(z)) + 0.75 * smoothstep(-20.9, -21.1, z));
+  float l = 0.17 + 1.06 * exp(-(a - 0.62) * (a - 0.62) * 1.384) + 0.26 * exp(-(a + 0.95) * (a + 0.95) * 1.5625), p = z * 0.23 + 0.35 * a + uBelly.y, dune = 0.5 + 0.30 * sin(p) + 0.20 * sin(p * 2.3 + 1.0 + 0.6 * a) ; return l * mix(0.50, 1.18, smoothstep(0.10, 0.80, dune)) * (1.0 - 0.35 * smoothstep(13.0, 20.5, abs(z)) + 0.70 * smoothstep(-20.8, -22.0, z) + 0.20 * smoothstep(20.8, 22.0, z));
 }
 /** Eyes that have been in red light for a while see a pale thing in it as pale again. */
 vec3 used_(vec3 l) { return mix(l, dot(l, vec3(0.46, 0.44, 0.10)) * vec3(1.24, 0.92, 0.70), 0.42); }
@@ -44,13 +45,20 @@ vec3 mirrored(vec3 p, vec3 d, vec3 sky_) {
 const STUFF = /* glsl */`  float code = skin == 1 ? vHow.y : 0.0, thick = 1.0, turn_ = 0.0, film = 0.0, glint_ = 0.0, open_ = 0.0, rim_ = 0.0, clear_ = 0.0; bool hide = code > 4.705 && code < 4.715, ground = code > 4.715 && code < 4.725, bone = code > 4.725 && code < 4.735, salt = code > 4.735 && code < 4.745, bronze = code > 6.6 && code < 6.7; const vec3 DUST = vec3(0.60, 0.475, 0.335), SALT = vec3(0.80, 0.755, 0.68);
   if (hide) {
     // Every bay has another piece of the same skin.
-    float bay = floor(vPos.z * ${f(1 / BAY)} + 0.5), side = lay.y < 0.0 ? -1.0 : 1.0, d1 = fract(sin(bay * 12.9898 + side * 4.1 + 2.0) * 43758.5453), d2 = fract(d1 * 97.31); turn_ = lay.y * 0.1655;
+    bool end_ = abs(lay.x) > 60.5; float bay = end_ ? sign(vPos.z) * 9.0 : floor(vPos.z * ${f(1 / BAY)} + 0.5), side = lay.y < 0.0 ? -1.0 : 1.0, d1 = fract(sin(bay * 12.9898 + side * 4.1 + 2.0) * 43758.5453), d2 = fract(d1 * 97.31); turn_ = lay.y * 0.1655;
     vec2 p1 = vec2(abs(lay.y) / 9.6 + d1, lay.x * side / 4.8 + d2), x1 = vec2(lx.y * side / 9.6, lx.x * side / 4.8), y1 = vec2(ly.y * side / 9.6, ly.x * side / 4.8), p0 = vec2(lay.x / 4.8 + d2, lay.y / 2.4 + d1), S0 = vec2(4.8, 2.4);
     vec4 ve = textureGrad(uStone, vec3(p1, 1.0), x1, y1); vec4 h = textureGrad(uStone, vec3(p0, 0.0), lx / S0, ly / S0); g = h;
     slope = (h.rg - 0.5) * 3.0; colour = vec3(0.300, 0.190, 0.150) * (0.34 + 1.30 * h.a); colour = mix(colour, vec3(0.120, 0.062, 0.062), ve.g * 0.55 + ve.r * 0.15); colour = mix(colour, vec3(0.42, 0.30, 0.24), ve.a * 0.6); shade = mix(0.55, 1.0, smoothstep(0.02, 0.55, h.b)); smooth_ = 0.30 + 0.30 * h.b;
     // (Thick where the ribs hold it, and low down; thin in the middle of a bay.)
-    float at_ = abs(vPos.z - bay * ${f(BAY)}) * ${f(2 / BAY)}, low = smoothstep(3.4, 0.3, vPos.y); thick = 0.66 + 1.55 * smoothstep(0.40, 0.98, at_) + 2.0 * low * low + (0.5 - ve.b) * 0.95 + (h.b - 0.45) * 0.80 + ve.r * 0.70 + ve.g * 0.42 - ve.a * 0.60;
-    if (abs(vPos.z) > 21.0) { float w = lay.y / 3.4, v_ = clamp((61.0 - abs(lay.x)) / 4.2, 0.0, 1.0), rays = cos(w * 9.0 + 1.5 * sin(w * 2.0)); thick = vPos.z > 0.0 ? 1.15 + 1.0 * smoothstep(-0.2, 0.9, rays) + 0.5 * (h.b - 0.45) + 0.5 * ve.r + 1.4 * smoothstep(0.75, 1.0, clamp((abs(lay.x) - 61.0) / 4.2, 0.0, 1.0)) : 0.55 + 0.75 * smoothstep(0.35, 1.0, rays) * smoothstep(1.0, 0.75, v_) + 1.5 * smoothstep(0.16, 0.0, v_) + 1.1 * smoothstep(0.90, 0.99, v_) + 0.5 * (h.b - 0.45) + 0.45 * ve.r; turn_ = 0.62; }
+    float at_ = abs(vPos.z - bay * ${f(BAY)}) * ${f(2 / BAY)}, low = smoothstep(3.4, 0.3, vPos.y); thick = 0.66 + 1.55 * smoothstep(0.40, 0.98, at_) + 2.0 * low * low + (0.5 - ve.b) * 0.95 + (h.b - 0.45) * 0.80 + ve.r * 0.70 + ve.g * 0.42 - ve.a * 0.60 + 0.40 * smoothstep(20.0, 20.9, abs(vPos.z));
+    if (end_) {
+      // Where it draws together (inside/whale/mouths.ts): thin on the backs of the folds, where the day stands behind them; double in the creases between; and towards the middle one lies on the other, and it is as dark in there as far down a throat.
+      float v_ = clamp((abs(lay.x) - ${f(BELLY.half + 40)}) / ${f(LAID)}, 0.0, 1.0), f_ = lay.y / ${f(FOLD)}, back_ = hill_(f_), gathers = smoothstep(0.0, 0.26, v_), small = smoothstep(0.16, 0.55, v_), turns = f_ * 12.6 + 1.7 * sin(f_ * 1.9 + 1.0) + 2.6 * v_, crease = pow(1.0 - back_, 1.5);
+      thick = 0.80 + 2.0 * low * low + (0.5 - ve.b) * 0.95 + (h.b - 0.45) * 0.80 + ve.r * 0.70 + ve.g * 0.42 - ve.a * 0.50 + gathers * (1.55 * crease - (vPos.z > 0.0 ? 0.18 : 0.45) * back_) + small * 0.30 * sin(turns) + 0.55 * smoothstep(0.13, 0.0, v_) + 6.0 * smoothstep(0.42, 0.88, v_);
+      // (Looked at along it, light has a longer way through it: that makes the folds round.)
+      thick *= mix(1.0, 1.0 / max(abs(dot(n, v)), 0.30), 0.6 * gathers); turn_ = turnOf(vec2(vPos.y - ${f(BELLY.middle - 1)}, vPos.x));
+      slope.y += 0.50 * small * cos(turns); shade *= (1.0 - 0.60 * crease * gathers) * mix(1.0, 0.08, smoothstep(0.42, 0.94, v_)); colour = mix(colour, colour * vec3(0.72, 0.60, 0.60), small);
+    }
     // (Never quite nothing: at its thinnest it is amber.)
     thick = 0.42 + log(1.0 + exp(5.0 * (thick - 0.42))) / 5.0;
     // The hole: two soft lips that lie on each other, and part when it breathes.

@@ -12,6 +12,7 @@ import { THINGS } from "../src/inside/whale/finds";
 import { FORMS } from "../src/inside/whale/holds";
 import { whaleHall } from "../src/inside/whale/hall";
 import { whaleHouse } from "../src/inside/whale/house";
+import { FOLDS, mouthAt } from "../src/inside/whale/mouths";
 import { BELLY, BERTHS, floorAt, skinAt, WAKES } from "../src/inside/whale/shape";
 import { behindIt, breathing, FIRST, free, FREES, gripFrom, holdAt, LIFTS, LOAD, lonely, mayBoard, newVisit, nextBreath, PART, RISES, stepVisit, type Doing, type Grip, type Mate, type News, type Visit } from "../src/inside/whale/visit";
 import { takeWithin, sayWithin } from "../src/net/within";
@@ -40,6 +41,22 @@ function leads(h: House, w: Walker, there: (p: { x: number; y: number; z: number
   while (todo.length && !end) { const k = todo.shift()!, a = at.get(k)!; for (let i = 0; i < 8; i++) { const p = { x: a.x + Math.cos(i * Math.PI / 4) * S, z: a.z + Math.sin(i * Math.PI / 4) * S }, q = { ...p }; keepOut(h, null, q, a, 0, () => true); if (Math.hypot(q.x - p.x, q.z - p.z) > 0.03) continue; const n = name(p.x, p.z); if (from.has(n)) continue; from.set(n, k); at.set(n, p); todo.push(n); for (let y = 0; y < 8 && !end; y++) if (there({ ...q, y: 0, yaw: y * Math.PI / 4 })) { end = n; looks = y * Math.PI / 4; } if (end) break; } }
   if (!end) return -9; const way: { x: number; z: number }[] = []; for (let k: string | null = end; k; k = from.get(k)!) way.unshift(at.get(k)!); let t = 0; for (const p of way) for (let i = 0; i < 90 && Math.hypot(p.x - w.x, p.z - w.z) > 0.16; i++, t += 1 / 30) { w.yaw = Math.atan2(p.x - w.x, -(p.z - w.z)); stride(h, w); } for (let i = 0; i < 24; i++) { for (let y = 0; y < 16; y++) if (there({ x: w.x, y: w.y, z: w.z, yaw: y * Math.PI / 8 })) { w.yaw = y * Math.PI / 8; return t; } w.yaw = looks; stride(h, w); } return -0.01 - t;
 }
+
+describe("where it ends", () => {
+  it("the skin draws together in folds: it begins where the last bay ends, closes far back, and no two folds are alike", () => {
+    const at = (e: 1 | -1, f: number, v: number): readonly number[] => mouthAt(e, f, v, () => 0.3), off = (a: readonly number[], b: readonly number[]): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    for (const e of [1, -1] as const) {
+      const wide: number[] = []; for (let f = -FOLDS / 2; f < FOLDS / 2; f++) {
+        // (Where it begins it lies behind the edge of the wall, so that nothing gapes.)
+        const rim = at(e, f, 0); expect(Math.abs(rim[2])).toBeLessThan(BELLY.half); wide.push(off(rim, at(e, f + 1, 0))); expect(off(at(e, f, 1), at(e, 0, 1))).toBeLessThan(0.1); expect(Math.abs(at(e, f, 1)[2])).toBeGreaterThan(BELLY.half + 3);
+        // What bulges stands out into the hall, the crease beside it lies back.
+        const back = Math.min(...[0.3, 0.5, 0.7].map((t) => Math.abs(at(e, f + t, 0.45)[2]))); expect(Math.abs(at(e, f, 0.45)[2]) - back).toBeGreaterThan(0.2);
+        for (const v of [0, 0.3, 0.6, 0.9]) expect(off(at(e, f, v), at(e, f + 1e-6, v))).toBeLessThan(0.01);
+      }
+      expect(Math.max(...wide) / Math.min(...wide)).toBeGreaterThan(1.8); for (const v of [0, 0.3, 0.6, 0.9]) expect(off(at(e, -FOLDS / 2, v), at(e, FOLDS / 2, v))).toBeLessThan(0.02);
+    }
+  });
+});
 
 describe("the room", () => {
   for (const [seat, berth0] of BERTHS.entries()) it("place " + seat + ": one walks round every aircraft in it, and is never in its hull nor near its walls, and nowhere stuck", () => {

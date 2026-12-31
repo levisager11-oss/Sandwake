@@ -1,6 +1,7 @@
-// The belly of the whale as a room: skin between ribs that stand like the pillars of a cathedral, a backbone for a ridge, two ends that draw together, one of them like a rose window; a floor with the sand it has swallowed. What else lies in there is in finds.ts.
-import { clamp, mix, smooth, TAU, type P3, type Room, type Stuff, type Surface } from "../form";
+// The belly of the whale as a room: skin between ribs that stand like the pillars of a cathedral, a backbone for a ridge, two ends that draw together like the mouth of a sack; a floor with the sand it has swallowed. What else lies in there is in finds.ts.
+import { clamp, mix, smooth, type P3, type Room, type Stuff, type Surface } from "../form";
 import { finds, stands } from "./finds";
+import { FOLD, FOLDS, LAID, mouthAt } from "./mouths";
 import { BAY, BELLY, bulge, floorAt, floorHalf, left, RIBS, ribAt, sandAt, skinAt, WAKES } from "./shape";
 
 /** Its skin, its floor and its ribs. (`size` is what the shader knows them by: render/inside/whale.glsl.ts; the tint is what light finds there on the whole.) */
@@ -24,19 +25,16 @@ export function whaleHall(): Room { const w = whaleHallSteps(); for (;;) { const
 export function* whaleHallSteps(): Generator<undefined, Room> {
   const surfaces: Surface[] = [], E = BELLY.half, A = BELLY.round, ends = [E, ...Array.from({ length: RIBS }, (_, k) => ribAt(k)), -E];
   /** How far it bulges out there. */
-  const hangs = (a: number, z: number): number => { const b = bulge(z); return b + folds(a, z) * smooth(0, 0.30, b); };
+  const hangs = (a: number, z: number): number => { const b = bulge(z); return b + folds(a, z) * smooth(0, 0.30, b) * smooth(E, E - 2.2, Math.abs(z)); /* (they run out before the ends, where others take over) */ };
   // The skin, bay by bay. (Seen from inside u goes to the right: on the right side that is towards +z, and so all the way round.)
   for (let b = 0; b + 1 < ends.length; b++) for (let s = 0; s < ROUND_; s++) {
     const a0 = mix(A, -A, s / ROUND_), a1 = mix(A, -A, (s + 1) / ROUND_), much = lit((a0 + a1) / 2) * (Math.abs(a0 + a1) / 2 > 1.75 ? 0.35 : 1);
-    surfaces.push({ name: `skin ${b} ${s}`, stuff: HIDE, nu: b && b < RIBS ? 8 : 5, nv: 6, hangs: 5, lets: [THIN[0] * much, THIN[1] * much, THIN[2] * much], spread: [2.6, 2.4], at: (u, v) => { const z = mix(ends[b + 1], ends[b], u), a = mix(a0, a1, v); return skinAt(a, z, hangs(a, z)); }, lay: (p, _, v) => [p[2], down(mix(a0, a1, v))] });
+    surfaces.push({ name: `skin ${b} ${s}`, stuff: HIDE, nu: b && b < RIBS ? 8 : 4, nv: 6, hangs: 5, lets: [THIN[0] * much, THIN[1] * much, THIN[2] * much], spread: [2.6, 2.4], at: (u, v) => { const z = mix(ends[b + 1], ends[b], u), a = mix(a0, a1, v); return skinAt(a, z, hangs(a, z)); }, lay: (p, _, v) => [p[2], down(mix(a0, a1, v))] });
   }
-  // Both ends draw together in folds that run to one point: behind one of them, far back, the sun stands, and it glows like the rose of a cathedral.
-  const mid = (e: number): number => e > 0 ? 1.9 : 3.0;
-  for (const e of [1, -1]) for (let s = 0; s < 6; s++) {
-    const w0 = mix(-A, A, s / 6), w1 = mix(-A, A, (s + 1) / 6), q = e > 0 ? 0.16 : 0.85, deep = e > 0 ? 1.7 : 2.3;
-    surfaces.push({ name: `${e > 0 ? "throat" : "rose"} ${s}`, stuff: HIDE, nu: 8, nv: 6, hangs: 5, lets: [THIN[0] * q, THIN[1] * q, THIN[2] * q], spread: [2.6, 2.4], at: (u, v) => { const a = mix(w0, w1, u), [x, y] = skinAt(e * a, e * E, hangs(e * a, e * E)), k = 1 - v, m = mid(e), pleat = 0.10 * Math.sin(a * 9 + 0.6 * Math.sin(a * 2)) * smooth(0, 0.25, v) * smooth(1, 0.7, v); return [x * k, mix(m, y, k), e * (E + deep * Math.sin(v * Math.PI / 2) ** 0.8 + pleat)]; }, lay: (_, u, v) => [e * E + 40 * e + v * 4.2, mix(w0, w1, u) * 3.4] });
-    // (Below, where the floor ends, they go on down into the sand.)
-    if (s < 2) surfaces.push({ name: `${e > 0 ? "throat" : "rose"} foot ${s}`, stuff: HIDE, nu: 6, nv: 6, hangs: 5, lets: [THIN[0] * q, THIN[1] * q, THIN[2] * q], spread: [2.6, 2.4], at: (u, v) => { const t = (s + u) / 2, w = floorHalf(E) + 0.02, x = e * mix(w, -w, t), k = 1 - v; return [x * k, mix(mid(e), floorAt(x, e * E) - 0.02, k), e * (E + deep * Math.sin(v * Math.PI / 2) ** 0.8)]; }, lay: (_, u, v) => [e * E + 40 * e + v * 4.2, (A + (s + u) / 2 * (TAU - 2 * A)) * 3.4] });
+  // Both ends draw together like the mouth of a sack (mouths.ts). In pieces of two folds each: the outer half of their way, through which the light comes, and the inner one, where they lie on each other and hardly any does.
+  for (const e of [1, -1] as const) for (let s = 0; s < FOLDS / 2; s++) for (const inner of [0, 1]) {
+    const q = (e > 0 ? 0.20 : 1.05) * (inner ? 0.12 : 1), f = (u: number): number => (s + u) * 2 - FOLDS / 2, w = (v: number): number => (inner + v) / 2;
+    surfaces.push({ name: `${e > 0 ? "throat" : "rose"} ${inner ? "mouth " : ""}${s}`, stuff: HIDE, nu: 10, nv: inner ? 5 : 4, hangs: 5, lets: [THIN[0] * q, THIN[1] * q, THIN[2] * q], spread: inner ? [1.5, 2.4] : [2.6, 2.4], at: (u, v) => mouthAt(e, f(u), w(v), hangs), lay: (_, u, v) => [e * (E + 40) + e * w(v) * LAID, f(u) * FOLD] });
   }
   // Ribs: from the floor up to the spine, on either side. Broad and flat, as those of a whale are; thickest in their middle, and no two quite alike.
   for (let k = 0; k < RIBS; k++) for (const side of [1, -1]) {
@@ -50,7 +48,7 @@ export function* whaleHallSteps(): Generator<undefined, Room> {
   const DRUM = 1.0, drums = Math.floor(2 * (E - 0.5) / DRUM); for (let b = 0; b < drums; b += 4) { const n = Math.min(4, drums - b); surfaces.push({ name: "spine " + b, stuff: BONE, nu: 8, nv: n * 5, hangs: 5, spread: [1.3, n * 1.0], at: (u, v) => {
     const z = E - 0.5 - (b + v * n) * DRUM, t = v * n - Math.floor(v * n), f = Math.min(t, 1 - t), q = Math.PI * u, s = Math.sin(q), k = left(z), waist = 0.30 + 0.145 * Math.exp(-(((f - 0.07) / 0.085) ** 2)) - 0.075 * Math.exp(-((f / 0.025) ** 2)), keel = 0.13 * Math.exp(-(((u - 0.5) / 0.09) ** 2)) * smooth(0.02, 0.30, f); return [Math.cos(q) * waist * (0.8 + 0.2 * k) * 1.12, skinAt(0, z, 0.16)[1] - s * (waist + 0.06) * (0.8 + 0.2 * k) - keel, z]; }, lay: (p, u) => [p[2] * 1.3, u * 1.3] }); }
   // The floor. (`soiled` is how much sand lies there; the shader takes it for that, and not for dirt.)
-  const NZ = 11, NX = 3; for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) surfaces.push({ name: `floor ${j} ${i}`, stuff: GROUND, nu: 9, nv: 8, spread: [3.8, 3.1], at: (u, v) => { const z = mix(E + 0.2, -E - 0.2, (j + v) / NZ), x = mix(-1, 1, (i + u) / NX) * floorHalf(z); return [x, floorAt(x, z), z]; }, lay: (p) => [p[0], p[2]], soiled: (p) => sandy(p[0], p[2]) });
+  const NZ = 11, NX = 3; for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) surfaces.push({ name: `floor ${j} ${i}`, stuff: GROUND, nu: 8, nv: 8, spread: [3.8, 3.1], at: (u, v) => { const z = mix(E + 0.2, -E - 0.2, (j + v) / NZ), x = mix(-1, 1, (i + u) / NX) * floorHalf(z); return [x, floorAt(x, z), z]; }, lay: (p) => [p[0], p[2]], soiled: (p) => sandy(p[0], p[2]) });
   yield; surfaces.push(...yield* finds()); yield;
   return {
     name: "whale-hall", surfaces, lamps: [], openings: [], sunless: true, beyond: unseen([[-3.4, 1.3, 16], [3.2, 1.3, 12], [-4.6, 1.3, 7.5], [4.4, 1.3, 2.4], [-3.9, 1.3, -1.0], [4.0, 1.3, -6.5], [-3.9, 1.3, -10.5], [2.8, 1.3, -15.5]]),
@@ -61,4 +59,4 @@ export function* whaleHallSteps(): Generator<undefined, Room> {
 /** What the shader reads out of the tint of the floor: 0 bare skin, 1 where the sand begins, up to 2. */
 export const sandy = (x: number, z: number): number => clamp(1 + sandAt(x, z) / 0.10, 0.02, 2);
 /** Keeps somebody off its walls, which lean out over their feet, off its ribs, and out of its narrow ends. */
-export function keepsIn(at: { x: number; z: number }): void { const m = BELLY.half - 2.0; at.z = clamp(at.z, -m, m); const near = Math.abs(((at.z / BAY + 0.5) % 1 + 1) % 1 - 0.5) * 2, w = floorHalf(at.z) - 0.95 + 0.22 * smooth(0.55, 0.0, near) - 0.2 * smooth(14, 18, Math.abs(at.z)); at.x = clamp(at.x, -w, w); void TAU; }
+export function keepsIn(at: { x: number; z: number }): void { const m = BELLY.half - 2.0; at.z = clamp(at.z, -m, m); const near = Math.abs(((at.z / BAY + 0.5) % 1 + 1) % 1 - 0.5) * 2, w = floorHalf(at.z) - 0.95 + 0.22 * smooth(0.55, 0.0, near) - 0.2 * smooth(14, 18, Math.abs(at.z)); at.x = clamp(at.x, -w, w); }

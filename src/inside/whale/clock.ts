@@ -33,5 +33,9 @@ const f = (v: number): string => v.toFixed(5);
 /** The same for whoever draws it: `uBeat` is what `beatAt` tells. Which way a place moves, and how far. */
 export const BEAT_GLSL = /* glsl */`uniform vec2 uBeat;
 float push(float s) { float a = (s - 0.16) / 0.085, b = (s - 0.50) / 0.11; return exp(-a * a) + 0.6 * exp(-b * b); }
-vec3 beats(vec3 p) { float up = smoothstep(0.5, 2.6, p.y); vec2 r = p.xy - vec2(0.0, ${f(BELLY.middle)}); return vec3(r / max(length(r), 0.5), 0.0) * up * (${f(GIVES.breath)} * uBeat.x - ${f(GIVES.beat)} * push(uBeat.y - abs(p.z - ${f(HEART)}) / ${f(RUNS)})); }
+vec3 beats(vec3 p) {
+  float up = smoothstep(0.5, 2.6, p.y), hits = push(uBeat.y - abs(p.z - ${f(HEART)}) / ${f(RUNS)}), end = smoothstep(${f(BELLY.half)}, ${f(BELLY.half + 3)}, abs(p.z)); vec2 r = p.xy - vec2(0.0, ${f(BELLY.middle)});
+  // (Where it draws together at either end it does so a little more with every breath, and gives a little with every beat.)
+  return vec3(r / max(length(r), 0.5), 0.0) * up * (${f(GIVES.breath)} * uBeat.x - ${f(GIVES.beat)} * hits) + end * vec3((p.xy - vec2(0.0, ${f(BELLY.middle - 1)})) * (0.075 * uBeat.x - 0.045 * hits), sign(p.z) * (0.13 * hits - 0.16 * uBeat.x));
+}
 `;
