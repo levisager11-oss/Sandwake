@@ -214,9 +214,13 @@ export function createCourse(o: {
     return on ? ([1, 2] as const).map((danger) => (ms) => rescueSoon(seed, run.leg + 1, at, on[danger].to, danger, ms)) : [];
   }
 
-  /** The goal in sight while it still suits, or another one. */
+  /** The last journey has ended on a crazy way, and the haven that is to be the next one's first is waiting. */
+  const hurries = (): boolean => bold && !daily && !given;
+  /** How far it is to the haven one waits before (m), or none: one does not wait, or it is out of reach. */
+  const waitsBefore = (f: Flight): number => { const d = hurries() && way ? Math.hypot(way.to.x - f.x, way.to.z - f.z) : Infinity; return d > 900 && d < 5600 ? d : Infinity; };
+  /** The goal in sight while it still suits, or another one. (Whoever waits before one may be nearer to it than a journey would begin otherwise.) */
   function keep(f: Flight, wide: number): Rock | null {
-    way = way && suits(way.to, f.x, f.z, f.heading, wide) ? wayTo(way.to, f.x, f.z) : first(f);
+    way = way && (waitsBefore(f) < Infinity || suits(way.to, f.x, f.z, f.heading, wide)) ? wayTo(way.to, f.x, f.z) : first(f);
     if (way) way = withLetters(way, o.craft().takes);
     return way?.to.table ?? null;
   }
@@ -231,7 +235,8 @@ export function createCourse(o: {
     const day = daily; let n = 0; luck = day ? () => rand2(day.seed, n++, 306) : Math.random;
     f.spec = fitted(o.craft(), journey);
     wounds = newWounds(journey.seed + 1); spares = 1;
-    setOut(newRun(f, f.heading, 1, undefined, still(old, goal), 1, goal));
+    // (The storm stands behind whoever flies to the haven, not behind where they have just been looking.)
+    setOut(newRun(f, way && waitsBefore(f) < Infinity ? Math.atan2(way.to.x - f.x, -(way.to.z - f.z)) : f.heading, 1, undefined, still(old, goal), 1, goal));
     begun = true;
   }
 
@@ -302,7 +307,7 @@ export function createCourse(o: {
       return Math.max(here, next, begun && settings.raiders ? 1 : 0);
     },
     release() { return !!raid && !run.end && release(raid, o.flight()); },
-    get hurries() { return bold && !daily && !given; },
+    get hurries() { return hurries(); },
     aim(x, z, heading) {
       left = way?.to ?? left; // the one it was flying to does not vanish
       way = first({ x, z, heading });
@@ -319,7 +324,9 @@ export function createCourse(o: {
         if (!run.end && goal !== run.goal) { run = newRun(f, f.heading, 1, undefined, still(run.goal, goal), 1, goal); world = run.world; tables = run.from ? [run.goal, run.from] : [run.goal]; }
       }
       const to = run.end ? way?.to : run.goal;
-      return to && Math.atan2(to.x - f.x, -(to.z - f.z));
+      if (!to) return to; const a = Math.atan2(to.x - f.x, -(to.z - f.z)), far = run.end ? waitsBefore(f) : Infinity; if (far > 3600) return a;
+      // (However long somebody reads what has become of their journey: it goes round the haven until they want to go on.)
+      return a + (Math.sin(f.heading - a) < 0 ? -1 : 1) * (1.57 + clamp((2900 - far) / 1200, -0.6, 0.6));
     },
     get legs() { return journey.legs; },
     begin(day = null) { daily = day; anew(); },

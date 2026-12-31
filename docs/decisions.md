@@ -709,7 +709,7 @@ Two real pages, later three, flew all of it together, over a net that was sixty 
 
 ## 1.4: what a picky player found (from 2026-12-31)
 
-- **Back on a crazy way at once:** havens lie some ten kilometres apart, so from where one has come down it was minutes to the next one. After a crash on a crazy way the next aircraft begins three kilometres before the nearest haven, on the free side of its table, looking at it (`closeTo` in src/run/again.ts). It stays dark until all that stands there is there.
+- **Back on a crazy way at once:** havens lie some ten kilometres apart, so from where one has come down it was minutes to the next one. After a crash on a crazy way the next aircraft begins three kilometres before the nearest haven, on the free side of its table, looking at it (`closeTo` in src/run/again.ts). It stays dark until all that stands there is there. And however long somebody looks at the plate, it goes round that haven until they want to go on; then the storm stands behind whoever flies to it.
 - **The safe way** is no longer simply the most open one: a little (0.2) counts against it that it leads back to where the storm comes from. Over 480 legs it did so 110 times before and does 68 times now.
 - **Hard and crazy lead to two havens** wherever there are two: for the second one looks out to 23.5 km. They shared one on 185 of 480 legs, now on 54.
 - **In the belly the same key takes and climbs in:** whoever stands before something they could take takes it.
