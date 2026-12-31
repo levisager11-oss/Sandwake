@@ -282,7 +282,7 @@ export function createFlares(uniforms: Record<string, IUniform>): Flares {
         // The jet of the flame, the light round it, and by night a wide red haze.
         if (far < 160) for (let i = 0; i < 4; i++) { const w = 0.05 * wander(t * 23 + i * 7, q + 3), v = 0.05 * wander(t * 19 + i * 5, q + 4), long = (0.24 + 0.26 * chance(Math.floor(t * 30) + i, q)) * (0.6 + 0.5 * power); card(STREAK, x + w * 0.4, s.y + long * 0.46, z + v * 0.4, 0.045 + 0.02 * i, w - blowX * 0.012, long, v - blowZ * 0.012, power * 0.9, 1, 1, 0); }
         // (To whoever holds it in the hand it is a flame, not a sun.)
-        card(GLOW, x, s.y + 0.08, z, Math.min(0.34 * (0.7 + 0.5 * power), 0.2 * far), 0, 0, 0, Math.min(1.3, power * 1.15), 0, 1, 0.0078 + 0.0042 * dark);
+        card(GLOW, x, s.y + 0.08, z, Math.min(0.34 * (0.7 + 0.5 * power), 0.11 * far), 0, 0, 0, Math.min(1.3, power * 1.15), 0, 1, 0.0078 + 0.0042 * dark);
         card(GLOW, x, s.y + 0.3, z, 1.3 + 9 * dark, 0, 0, 0, power * (0.22 + 0.36 * dark) * smooth(-2, 16, far) * (1 + 0.9 * dark * smooth(50, 300, far)), 0, 0, 0.007 + 0.058 * dark);
         // Sparks: drops of burning metal that are thrown up, fall and go out.
         if (far < 120) for (let i = 0; i < 26; i++) {
