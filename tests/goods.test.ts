@@ -9,10 +9,9 @@ import { TALK } from "../src/net/word";
 import { newWalker, type Walker } from "../src/walk/walker";
 import type { Afoot } from "../src/run/afoot";
 import { DARES, hasten } from "../src/run/dares";
-import { dayOf, WAYS_FROM } from "../src/run/day";
 import { crossesAt, EASES, errandStep, holdsBack, meetsIn, newErrand } from "../src/run/goods";
 import { brings, fitted, MISSED, newJourney, offered, onDeck, wayOf, type Danger, type Offer, type Way } from "../src/run/journey";
-import { meetsOn, meetsSoon } from "../src/run/passage";
+import { comesOn, meetsOn, meetsSoon } from "../src/run/passage";
 import { advance, fresh as facts, meet, setOff } from "../src/run/together";
 import { askFor, askOf, ASKS, numberOf, ships, stranded, taskOf, worthOf } from "../src/run/tasks";
 import { bargain, givesOf, strike } from "../src/run/trade";
@@ -23,7 +22,6 @@ import type { LegUi } from "../src/ui/leg";
 import { fresh, type Settings } from "../src/ui/settings";
 import { T } from "../src/ui/texts";
 import { havensNear, type Haven } from "../src/world/havens";
-import { height } from "../src/world/dunes";
 import { rand2 } from "../src/world/noise";
 import { newShipPose, shipAt } from "../src/world/ship-way";
 import { TABLE } from "../src/world/trader-form";
@@ -180,11 +178,12 @@ describe("the ship that a way has promised", () => {
     // (A new page: it joins the leg that is flown, looks on, and is over with it at once.)
     const c = game("heron", 21, 2, true, 77); c.course.giveUp(); c.course.blow({ ...c.course.run.storm }, 90); c.trader.frame(1 / 30, { mode: "together", afoot: null, roams: null, decks: [] }); c.trader.frame(1 / 30, { mode: "together", afoot: null, roams: null, decks: [] }); const s = shipAt(lineOf(c.course.way!), 90, newShipPose()); expect(Math.hypot(c.trader.ship!.to(c.f.t).x - s.x, c.trader.ship!.at.z - s.z)).toBeLessThan(1); expect(c.trader.leads(c.f, null)).toBeNull(); expect(c.trader.fetches).toBe(false); expect(c.course.deliver()).toBeNull(); expect(c.course.earned).toBe(0);
   }, 60000);
+  it("comes in the daily run as well, where that asks for it; the ship that only passes by never does", () => {
+    const g = game("heron"); g.mode = "today"; g.run(1, { beat: 1, y: 0.2 }); expect(g.trader.ship!.line).toBe(lineOf(g.course.way!)); expect(g.trader.leads(g.f, null)).not.toBeNull();
+    // (The same leg without the mission, on a journey on which the ship would pass here: not on the day's run.)
+    for (const mode of ["journey", "today"]) { const q = game("heron"); let seed = 0; while (!comesOn(seed, q.course.run.leg)) seed++; q.course.journey.seed = seed; Object.assign(q.course.way!, { task: { type: "carry" } }); q.mode = mode; for (let k = 0; k < 90 && !q.trader.ship; k++) q.run(0.1, { beat: 1, y: 0.2 }); expect(!!q.trader.ship, mode).toBe(mode === "journey"); expect(q.trader.leads(q.f, null)).toBeNull(); }
+  }, 60000);
   it("one's aircraft is lost with the goods on board: they are gone, and nobody is led there or paid any more", () => { const g = game("heron", 21, 1, true, 77); g.run(3, { beat: 1, y: 0.2 }); g.course.stay(); g.run(0.2); expect(g.trader.ship).not.toBeNull(); expect(g.trader.leads(g.f, null)).toBeNull(); expect(g.course.deliver()).toBeNull(); expect(g.course.freight).toBeNull(); }, 60000);
-});
-
-describe("in the daily run", () => {
-  it("there is none of it on the days that were dealt out before there were such ways", () => { expect(WAYS_FROM > "2027-01-01").toBe(true); expect(dayOf("2027-02-28").seed).toBeLessThan(dayOf(WAYS_FROM).seed); expect(height(0, 0)).toBeDefined(); });
 });
 
 describe("with real flights", () => {
