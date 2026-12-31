@@ -317,7 +317,7 @@ export function createCompany(o: {
     const s = crew!.shared, haven = s.stage === "haven";
     return [...crew!.people.values()].filter((p) => p.seat >= 0).sort((a, b) => a.seat - b.seat).map((p) => {
       const d = p.facts.leg === s.leg!.n ? p.facts.doing : "flies", choice = p.facts.leg === s.leg!.n && s.offers[p.facts.vote] ? voted(s.offers[p.facts.vote]) : undefined;
-      return { name: p.name, seat: p.seat, done: !p.facts.inside && (haven ? p.facts.fixed && !!choice : d === "arrived"), state: p.facts.inside ? C.inside : choice ?? (haven && p.facts.fixed ? C.whither : d === "arrived" || haven ? C.arrived : d === "lost" ? C.lost : d === "down" ? C.down : d === "rides" ? C.rides.replace("*", name(crew!.people.get(p.facts.of))) : C.flies) };
+      return { name: p.name, seat: p.seat, done: !p.facts.inside && (haven ? p.facts.fixed && !!choice : d === "arrived"), state: p.facts.eaten ? C.eaten : p.facts.inside ? C.inside : choice ?? (haven && p.facts.fixed ? C.whither : d === "arrived" || haven ? C.arrived : d === "lost" ? C.lost : d === "down" ? C.down : d === "rides" ? C.rides.replace("*", name(crew!.people.get(p.facts.of))) : C.flies) };
     });
   }
   function finish(): void {

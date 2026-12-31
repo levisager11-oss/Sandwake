@@ -215,7 +215,7 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
       it.strays = !on && !going && !!leg && s.stage !== "meets" && s.stage !== "over" && key.startsWith(s.seed + "/");
       const looking = looksOn(); if (looking) onlook(); if (!on || s.stage === "roams") hunts.frame(now, looking, "");
       if (!on) { doing = "meets"; crew.set({ ...fresh(), fixed: it.joins || it.strays }); return; }
-      if (past > AWAY && !carrier && !wrecked && !lost && !course.run.end && !f.onSand) o.missed?.(past);
+      if (past > AWAY && !carrier && !wrecked && !lost && !course.run.end && !f.onSand && !crew.people.get(crew.me)?.facts.eaten) o.missed?.(past); // (in the belly of the whale nothing flies on)
       if (s.stage === "roams") { wander(f, leg!.n, t); return; }
       const { run } = course; run.waits = carrier || wrecked || it.passenger ? null : waiting(f);
       // (Down one is only once the game has shown it, see `fall`; the storm, once it has had one for long enough, takes one for good.)
