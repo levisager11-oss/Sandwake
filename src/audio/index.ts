@@ -71,6 +71,8 @@ export interface Sound {
   raid(e: RaidEvent, far: number, side: number): void;
   /** A friend gives a signal (0 follow me, 1 danger, 2 I need help, 3 thanks), `far` away (m), or one does it oneself (0 m). */
   signal(which: number, far: number, side: number): void;
+  /** Somebody shoots up a flare, `far` away (m): a thud, its rush upwards, and the hiss with which it hangs there. */
+  flare(far: number, side: number): void;
   /** The whale: what it has just done, `far` away (m). */
   whale(what: WhaleCry, far: number, side: number): void;
   /** Something is picked up (what), or set down (null). */
@@ -272,6 +274,10 @@ export function createSound(): Sound {
       const r = rig, notes = CALLS[which];
       if (!r || !s.on || !notes || r.ctx.state !== "running") return;
       const near = 1 / (1 + (far / 420) ** 1.2), late = Math.min(2.5, far / 340); call(r, 0.045 + 0.085 * near, clamp(side, -1, 1), near, late, notes);
+    },
+    flare(far, side) {
+      const r = heard(); if (!r) return; const near = 1 / (1 + (far / 520) ** 1.2), late = Math.min(2.5, far / 340);
+      thump(r, 0.6 * near, 130, 46, 0.3, late); puff(r, 1.0 * near, 800, 3600, 1500, 1.7, 0.9, late + 0.04, side); for (let i = 0; i < 7; i++) puff(r, 0.22 * near * (1 - i * 0.11), 3000, 4300, 2700, 1.2, 1.3, late + 1.4 + i * 0.85, side);
     },
     raid(e, far, side) {
       const r = rig;
