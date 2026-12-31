@@ -104,6 +104,7 @@ import { anyStart, later, nextStart, placeAt, STARTS } from "./world/day";
 import { drifted, nearest, type Near } from "./world/rocks";
 import { drift, steer } from "./flight/aiming";
 import { createTells } from "./hover";
+import { createShortcuts } from "./shortcuts";
 import { createCloseness, OPEN } from "./walk/close";
 import { besideOnTop, rim, topUnder } from "./walk/tops";
 import { look, sightFor } from "./walk/eyes";
@@ -1409,6 +1410,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   // Whoever has been invited is with their friends right away.
   if (MEETS) { hosts(() => { if (mode !== "together" && !flying) pickWay("together"); }, (name) => { called = name; company.crew?.call(name); }); if (invite) pickWay("together"); }
 
+  const shortcuts = TESTING ? createShortcuts(root, [["Whale", () => whales.call("roams")], ["Whale asleep", () => whales.call("sleeps")], ["Ship", () => trader.call()],
+    ["Bones", () => { void travel(() => begin(BONEYARD.x, BONEYARD.z + 1900, 0, 110, f.t), stage.time); }]]) : null;
   const recorder = createRecorder(), gauge = TESTING ? createGauge() : null;
 
   // --- The clock -------------------------------------------------------------------------------
@@ -1420,6 +1423,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const began = performance.now();
     shownAt = now; frame(Math.min(real, 1)); shownAt = 0;
     if (gauge && flying && mode === "together" && company.crew) gauge.frame(company.crew, afoot ? "on foot" : company.inSight + " in sight", real * 1000, performance.now() - began);
+    shortcuts?.show(flying && taken && mode === "free" && !afoot && !stay.on && fell < 0 && !underway);
     if (TESTING && real > 0 && flying && !ui.sheetOpen) { const n = stage.numbers; recorder.add(real * 1000, performance.now() - began, (n.aiming ? BUSY.light : 0) | (n.strips > 0 ? BUSY.ground : 0) | (rocks.numbers.build + bridges.numbers.build > 1 ? BUSY.rocks : 0) | (havens.numbers.build > 1 ? BUSY.havens : 0)); }
   };
   const go = (): void => { if (!begun) { hangar.fill(); settled = performance.now() + 6000; } begun = true; if (!running && !lost) { before = 0; running = requestAnimationFrame(tick); } };
