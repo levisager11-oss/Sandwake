@@ -160,13 +160,13 @@ const WILD: Readonly<Record<string, number>> = { canyon: 0.6, coast: 0.4, black:
 /** An offer as friends tell it to each other: where to, how dangerous, and the number of what it asks for (see tasks.ts). */
 export type Offer = [x: number, z: number, danger: Danger, ask: number];
 /** How much it counts against a safe way that it leads back or round something, beside its rock; and so far out one looks for a second dangerous one (m). */
-const BACK = 0.2;
+/* (Tests take it away: then the safe way is the most open one, as it was before there were three.) */ export const back = { counts: 0.2 };
 export const WIDER = 23500;
 /** Where the three lead, before anybody asks what for: the safe one, the hard one, the crazy one. */
 export function leading(j: Journey, x: number, z: number, stormHeading: number, takes: Takes = "all"): [safe: Way, hard: Way, crazy: Way] | null {
   const all = reachable(j, x, z, stormHeading, takes), few = three(all, takes); if (!few.length) return null;
   // (The most open one is no safe one if it leads back to where the storm comes from.)
-  const badly = new Map(all.map((w) => [w.way, w.bad])), risk = (w: Way): number => w.rock + BACK * badly.get(w)!, safe = few.reduce((a, b) => risk(b) < risk(a) ? b : a), leg = j.legs + 1;
+  const badly = new Map(all.map((w) => [w.way, w.bad])), risk = (w: Way): number => w.rock + back.counts * badly.get(w)!, safe = few.reduce((a, b) => risk(b) < risk(a) ? b : a), leg = j.legs + 1;
   const wild = ({ way: { to, rock, far }, bad }: { way: Way; bad: number }): number => rock + (to.land ? WILD[to.land] ?? 0 : 0) + 0.35 * rand2(j.seed + leg, to.i * 131 + to.j, 215) - 0.4 * Math.max(0, bad - 0.7) - Math.max(0, far - 12500) / 4500;
   let rest = all.filter((w) => w.way !== safe && (w.bad < 1.6 || few.includes(w.way)));
   // (Two dangerous ways to one and the same haven are only half a choice: so for them one looks a little farther out.)

@@ -40,6 +40,10 @@ describe("a device that measures itself", () => {
     const without = await measure(device(25, 9).subject, () => {}), d = device(25, 9), names: string[] = []; let after = -1; d.subject.ship = async () => { after = d.seen.length; return "ship: landing 25.0"; };
     const said = await measure(d.subject, (n) => names.push(n)); expect(said).toBe(without + "\nship: landing 25.0"); expect(after).toBe(d.seen.length); expect(names.at(-1)).toMatch(/ship$/); expect(d.hours.at(-1)).toBe(null);
   });
+  it("tells only the dunes and what is new if one has no ten minutes", async () => {
+    const d = device(25, 9), names: string[] = []; Object.assign(d.subject, { yard: async () => "bones: 25.0", ship: async () => "ship: 25.0", whale: async () => { throw new Error("gone"); }, belly: async () => "belly: 25.0" });
+    const said = await measure(d.subject, (n) => names.push(n), true); expect(said.split("\n").map((l) => l.split(/[ :]/)[0])).toEqual(["at", "L1", "dunes", "bones", "ship", "whale", "belly"]); expect(said).toContain("whale: Error: gone"); expect(names.at(-1)).toBe("6 / 6  belly"); expect(d.hours.at(-1)).toBe(null);
+  });
   it("says what was new in a picture that stood still, and nothing about the rest", () => {
     const was = { programs: 60, geometries: 200, textures: 40, strips: 0, work: 2 };
     expect(heldBy(3.25, 128.4, was, { ...was, programs: 62, textures: 39, work: 71.6 })).toBe("3.3s 128ms (work 72, programs +2, textures -1)");
