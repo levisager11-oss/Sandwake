@@ -25,8 +25,10 @@ const WINGS: Readonly<Record<Craft, number>> = { swift: 0.87, heron: 1, lammer: 
 const TOWED = 0.6, TOGETHER = 0.75;
 /** Whoever fetches somebody has to find them, brake, come down, wait and get up again, and one in four flies past first: so much of that haste there is on a way that asks for it, by its danger. (Measured by flying them; the storm also waits for a while meanwhile, see run/stranded.ts.) */
 const FETCHES = [1, 0.3, 0.55] as const;
+/** (And of that so much for each: stopping costs the Lammer more than others, and the quick ones less.) */
+const STOPS: Readonly<Partial<Record<Craft | "friends", number>>> = { swift: 1.1, lammer: 0.35, shrike: 1.25 };
 /** So many times its usual pace the storm keeps on a leg: for one alone, by what they fly and what hangs below; or for friends. */
-export const hasten = (danger: Danger, craft: Craft | "friends", task: Task["type"] = "carry"): number => 1 + (DARES[danger].haste - 1) * (craft === "friends" ? TOGETHER : WINGS[craft]) * (task === "rope" ? TOWED : task === "rescue" ? FETCHES[danger] : 1);
+export const hasten = (danger: Danger, craft: Craft | "friends", task: Task["type"] = "carry"): number => 1 + (DARES[danger].haste - 1) * (craft === "friends" ? TOGETHER : WINGS[craft]) * (task === "rope" ? TOWED : task === "rescue" ? FETCHES[danger] * (STOPS[craft] ?? 1) : 1);
 
 /** How many raiders wait on a leg of this danger, if there would be `usual` of them on an ordinary one. */
 export function dared(usual: number, danger: Danger, seed: number, leg: number): number {

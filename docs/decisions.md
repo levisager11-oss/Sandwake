@@ -749,3 +749,38 @@ Two real pages, later three, flew all of it together, over a net that was sixty 
 - **The trap, and the lost load, are there also when one has set out for somebody.** Only one flare could hang in the sky: once whoever waited had lit theirs, none went up over the trap or the load any more, and the load was not even laid there. Now both go up. (That the raiders had left, as it seemed, was only how they are told while they lie in wait; and places are built with so many milliseconds a picture, so on a machine with six others the wreck came late. On a real leg it is there from a kilometre on.) New: both horns go through one, the second answering the first, and one looks to where they come from, 2.3 seconds long. They are over one after 11 to 15 seconds, and the first dart comes after 17 at the earliest: whoever beats off at once loses a fifth of the hull or nothing, whoever goes on circling more than half.
 - **One is helped down to a lost load** as to somebody who waits, until one has stood beside it once.
 - **On the coast nobody waits right at the cliff any more** but 62 m behind its edge: the wind from the sea climbs there with 7 to 9 m/s, as fast as wings sink, and Lammer, Fulmar and Kestrel did not get down at all. Nobody sets down where the air climbs faster than 2 m/s (`LIFTS` in src/run/rescue.ts).
+
+## 1.4: a kinder rescue (from 2026-12-31)
+
+The owner, after playing it on a test link: "rescuing is quite difficult, the storm catches you real quick and its sometimes hard to land when ur to fast". It was so, and no number had said it: the numbers behind the three ways left out that somebody who fetches somebody has to stop. So whole rescues were flown (`tests/rescuing.ts`), with the game's own rules: the pilot of middling skill turns aside when they see the smoke, aims at the fire and not at the good ground beside it, lets the wings rest too late rather than too early, turns round if they have flown past, waits, takes off and flies home. Forty or fifty legs each, the same ones before and after; how many of a hundred came home with them:
+
+| | Hard way: before | now | (other missions) | Crazy way: before | now | (other missions) | By chance, on a safe way: before | now |
+|---|---|---|---|---|---|---|---|---|
+| Heron | 34 | **88** | 82 | 0 | **50** | 56 | 94 | **98** |
+| Swift | 38 | **84** | 78 | 4 | **64** | 64 | 88 | **90** |
+| Lammer | 26 | **75** | 78 | 8 | **62** | 52 | 64 | **78** |
+| Shrike | 48 | **92** | 86 | 4 | **58** | 58 | 72 | **88** |
+| Fulmar | 40 | **66** | 78 | 24 | **58** | 60 | 65 | **68** |
+| Kestrel | 24 | **70** | 70 | 2 | **64** | 56 | 70 | **88** |
+
+(With fifty flights a number is right to within some seven; other missions are flown by the same pilot over the same legs. In numbers alone, two hundred legs each in `tests/dares.test.ts`, 88 to 96 of a hundred come home on hard ways, 70 with the Lammer, and 56 to 65 on crazy ones.)
+
+- **Where they were lost before:** of a hundred on hard ways the storm took 49 while they were still coming in or stood on the sand, and 8 later; now it is 5 and 1. On crazy ones it was 81 and 8, now it is 17 and 14. Four or five of a hundred flew into rock or sand on the way there or in getting up again, now it is six or seven: they live long enough for it. Most of these are the Fulmar, whose slow beat does not lift two over the next dune.
+- **The storm waits sooner.** It was held back (to 18 %) only once somebody ran to an aircraft that stood there already. Now it waits as soon as one comes in: within 450 m of them, lower than 120 m, and on the way there or slower than 38 m/s, so also while one turns round for a second try. All of it together 75 seconds at the most for each of them (`PATIENCE` in `src/run/stranded.ts`), in however many pieces: whoever flies round the fire for ever, sets down and leaves again and again, or flies off without them, has it back at its full pace. A middling pilot needs some 37 of these seconds, one who comes in twice 45 to 75.
+- **And on a way that asks for somebody it comes more gently** (`FETCHES` in `src/run/dares.ts`): of what makes a hard way faster three tenths are left, of a crazy one a good half (the Lammer has a third of that, for stopping costs it most; Shrike and Swift a little more). It still comes faster than on a safe way, one sees it all the time, and nobody has more of a lead at the beginning.
+- **With friends all of that is the same, without a new word:** whoever comes in says "I fetch" as before (`flare`), the keeper holds the storm back for all, and every game counts the seconds for itself from where it sees the aircraft fly. What the pace of a leg is the keeper has always said.
+- **The helping hand sees whoever comes in fast sooner** (`rushing` in `src/flight/landing.ts`). It began 210 m before the rim and was at its full strength at 40 m; from fifty or sixty metres a second it then braked with up to three times one's weight (five, if one began late), and whoever came over a dune and was seventy metres or more above the place was past it before it did anything. Now it looks at whoever is within 460 m: do the wings rest (for more than half a second: between two beats they do that, too), does the way lead there and down, is it faster than 45 to 50 m/s? Then it brakes from as far off as it takes, evenly, with nine tenths of one's weight and never more than 1.4 times (unless one is too low for the rim ahead: that is stopped as hard as ever), lets them down a little quicker from high up, and past the middle holds them over the place as it always held slow ones.
+- **It lets go** at the first beat, when the nose is pulled up at more than 30 m/s, when the stick leans away, when the way no longer leads there. Whoever beats, climbs, dives, turns away, or skims lower than nine metres over a place is noticed no sooner than ever, and below 40 m/s every landing is the same as before, number for number (`tests/landing.test.ts`, `flown.test.ts`, `heronsame.test.ts`).
+
+| Coming in, over real ground | Before | Now |
+|---|---|---|
+| Down on the first pass, of those the storm had not reached yet | 74 of 100 | 90 |
+| Down at all | 78 | 97 |
+| Heron, Swift, Lammer, Shrike, Fulmar, Kestrel on the first pass | 78, 76, 63, 86, 68, 73 | 87, 84, 86, 94, 97, 90 |
+| Hardest braking at 45 to 60 m/s, in times one's weight | 1.3 to 2.5 | 1.2 to 1.4 (the Shrike 2.1, when it is too low before the rim) |
+
+Over flat ground and in still air whoever pointed at the place came down on the first pass before as well: what made it hard were dunes, height, and the fire standing thirty to seventy metres beside the ground one is led to.
+
+- **One line, until one has brought somebody home for the first time,** when their flare goes up: "Rest your wings and land by the smoke: the storm waits a while".
+- **Tried and thrown away:** the storm held back only while one flies towards them (whoever overshot lost 700 m while turning round); half of the haste on hard and crazy ways alike (hard ones stayed too hard, crazy ones were flown home two times in three); a hand that takes everybody faster than 37 m/s (it changed landings nobody had complained about); one that also holds whoever pulls the nose up (they want to climb as often as to brake); a harder brake close by instead of an earlier one (it is a wall).
+- **Not changed:** an ordinary wreck in the desert has no helping hand, as before. Whoever comes there with 55 to 60 m/s and pulls the nose up climbs first and comes down on the second pass, some 50 to 60 seconds later.
