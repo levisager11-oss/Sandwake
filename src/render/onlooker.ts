@@ -26,8 +26,8 @@ export interface Onlooker {
   /** Somebody has touched something: for this story it is over. */ leave(): void;
   /** Once a picture. `scene`: what there is to be seen, if anything. `chase`: where the camera behind the aircraft is. `goes`: it may go there now; until then it only looks for a place to stand. */
   update(scene: Scene | null, room: Room, screen: Screen, chase: Spot, dt: number, goes?: boolean): void;
-  /** From where the camera would be to where it is; gives back the angle of view (degrees). `middle`: of the aircraft, in this picture. */
-  place(eye: Vector3, turn: Quaternion, fov: number, middle: { x: number; z: number }): number;
+  /** From where the camera would be to where it is; gives back the angle of view (degrees). `craft`: the aircraft, as it is in this picture. */
+  place(eye: Vector3, turn: Quaternion, fov: number, craft: { x: number; z: number; heading: number }): number;
 }
 
 const { min, max, abs, hypot, sin, cos, tan, atan: arc, atan2, PI } = Math;
@@ -36,7 +36,7 @@ const smooth = (a: number, b: number, x: number): number => { const t = clamp((x
 const wrap = (a: number): number => atan2(sin(a), cos(a)), RAD = PI / 180;
 
 /** So long it takes to get there and back again, longer the farther it is round the aircraft: never faster than this (m/s); and back when somebody wants to fly (s). */
-const GOES = [2.2, 3.8] as const, ARRIVES = 2.5 /* (at the haven: they climb down meanwhile) */, COMES = [1.7, 3.0] as const, PACE = 15, HURRIES = 1.3;
+const GOES = [2.2, 3.8] as const, ARRIVES = 2.5 /* (at the haven: they climb down meanwhile) */, COMES = [1.7, 3.4] as const, PACE = 15, HURRIES = 1.3;
 /** Its eye over the sand (m): as low as can be; higher only where a dune lies before them. */
 const LIFTS = [1.35, 2.5, 4.2] as const;
 /** So far it keeps from the hull, from rock, and from the sand when it goes round (m). */
@@ -59,7 +59,7 @@ function edge(c: Scene["craft"], way: number, more: number): number {
 
 export function createOnlooker(): Onlooker {
   let now: Scene | null = null, stand: Stand | null = null, left: object | null = null, u = 0, close = 0, room: Room = { ground: () => 0, stone: () => 99 }, screen: Screen = { width: 16, height: 9, sun: { x: 0, y: 1, z: 0 }, calm: false, plate: false }, dt = 0, hurried = false, takes = 3;
-  const at: Spot = { x: 0, y: 0, z: 0 }, euler = new Euler(0, 0, 0, "YXZ"), view = { yaw: 0, pitch: 0, fov: 0, fresh: true }; let round = NaN, turned = NaN, turns = 0, seeking: Generator<undefined, Stand | null> | null = null;
+  const at: Spot = { x: 0, y: 0, z: 0 }, euler = new Euler(0, 0, 0, "YXZ"), view = { yaw: 0, pitch: 0, fov: 0, fresh: true }; let round = NaN, turns = 0, seeking: Generator<undefined, Stand | null> | null = null;
 
   /** Where it stands: `k` 0 as far off as at first, 1 near. */
   function eyeAt(s: Scene, { way, lift, far, near }: Stand, k: number, out: Spot): Spot { const d = mix(far, near, k); out.x = s.pivot.x + sin(way) * d; out.z = s.pivot.z - cos(way) * d; out.y = max(room.ground(out.x, out.z), s.pivot.y - 1.5) + lift; return out; }
@@ -107,7 +107,9 @@ export function createOnlooker(): Onlooker {
     }
     return null;
   }
-  const along: Spot = { x: 0, y: 0, z: 0 };
+  /** How long the way takes from the place behind the aircraft to where it stands, or back (s). */
+  const lasts = (c: Scene["craft"], chase: Spot): number => { const a = hypot(at.x - c.x, at.z - c.z), b = hypot(chase.x - c.x, chase.z - c.z); return 1.875 * hypot(wrap(atan2(at.x - c.x, c.z - at.z) - atan2(chase.x - c.x, c.z - chase.z)) * (a + b) / 2, a - b, at.y - chase.y) / PACE; };
+  const along: Spot = { x: 0, y: 0, z: 0 }, here: Spot = { x: 0, y: 0, z: 0 }, there: Spot = { x: 0, y: 0, z: 0 };
   /** From one place to another round the aircraft, never through it: `k` of the way. `by`: the angle between the two, if it is known. */
   function around(a: Spot, b: Spot, k: number, c: Scene["craft"], middle: { x: number; z: number }, out: Spot, by = NaN): number {
     const from = atan2(a.x - middle.x, middle.z - a.z), all = by === by ? by : wrap(atan2(b.x - middle.x, middle.z - b.z) - from), way = from + all * k, r = max(mix(hypot(a.x - middle.x, a.z - middle.z), hypot(b.x - middle.x, b.z - middle.z), k), edge(c, way, HULL) * min(1, k * 8));
@@ -148,28 +150,29 @@ export function createOnlooker(): Onlooker {
     update(scene, r, on, chase, step, goes = true) {
       room = r; screen = on; dt = step; if (dt <= 0) return;
       const wants = !!scene && scene.of !== left, away = goes || u > 0;
-      if (scene && (wants || u > 0)) { const other = !now || now.of !== scene.of; if (other && u > 0 && now) { /* (First it goes back; then it can go to somebody else.) */ u = max(0, u - dt / COMES[0]); return; } now = scene; if (other) { stand = null; close = scene.act === "climbs" ? 1 : 0; view.fresh = true; round = turned = NaN; turns = 0; hurried = false; seeking = screen.calm ? null : look(scene, { x: chase.x, y: chase.y, z: chase.z }); } }
+      if (scene && (wants || u > 0)) { const other = !now || now.of !== scene.of; if (other && u > 0 && now) { /* (First it goes back; then it can go to somebody else.) */ u = max(0, u - dt / COMES[0]); return; } now = scene; if (other) { stand = null; close = scene.act === "climbs" ? 1 : 0; view.fresh = true; round = NaN; turns = 0; hurried = false; seeking = screen.calm ? null : look(scene, { x: chase.x, y: chase.y, z: chase.z }); } }
       if (seeking && now) for (const until = performance.now() + WORKS; seeking && performance.now() < until;) {
         const q = seeking.next(); if (!q.done) continue; seeking = null; stand = q.value; if (!stand) { /* (There is nowhere it could stand.) */ left = now.of; break; }
-        const c = now.craft, a = eyeAt(now, stand, 0, at); takes = 1.875 * hypot(wrap(atan2(a.x - c.x, c.z - a.z) - atan2(chase.x - c.x, c.z - chase.z)) * (hypot(a.x - c.x, a.z - c.z) + hypot(chase.x - c.x, chase.z - c.z)) / 2, hypot(a.x - c.x, a.z - c.z) - hypot(chase.x - c.x, chase.z - c.z), a.y - chase.y) / PACE;
+        eyeAt(now, stand, 0, at); takes = lasts(now.craft, chase);
       }
       if (now) { const to = now.act === "climbs" || now.act === "meets" ? 1 : now.act === "comes" && stand ? nears(stand, hypot(now.who.x - now.pivot.x, now.who.z - now.pivot.z)) : 0; close += clamp(to - close, -0.7 * dt, 0.7 * dt); }
-      if (now && stand) eyeAt(now, stand, soft(clamp(close, 0, 1)), at);
+      if (now && stand) { eyeAt(now, stand, soft(clamp(close, 0, 1)), at); if (u === 1) takes = lasts(now.craft, chase); }
       u = clamp(u + (wants && scene.of !== left && away && (stand || screen.calm) ? dt / clamp(takes, GOES[0], now && (now.act === "home" || now.act === "meets") ? ARRIVES : GOES[1]) : -dt / (hurried ? HURRIES : clamp(takes, ...COMES))), 0, 1); if (u === 0 && !scene && abs(turns) < 1e-4) { now = null; stand = null; }
     },
-    place(eye, turn, fov, middle) {
+    place(eye, turn, fov, craft) {
       if (!now) return fov; euler.setFromQuaternion(turn, "YXZ"); const yaw = -euler.y;
       if (screen.calm) {
         // It stays where it is, and the view goes after them a little.
         const want = u > 0 && left !== now.of ? clamp(wrap(atan2(now.who.x - eye.x, eye.z - now.who.z) - yaw) * 0.8, -TURNS, TURNS) : 0; turns += clamp((want - turns) * min(1, 1.6 * dt), -SLOWLY * dt, SLOWLY * dt); if (abs(turns) < 1e-4 && !want) return fov; euler.y -= turns; turn.setFromEuler(euler); return fov;
       }
-      if (u <= 0 || !stand) return fov; const k = soft(u);
-      // Round the aircraft on the side on which they are; and the head turns the same way.
-      const direct = wrap(atan2(at.x - middle.x, middle.z - at.z) - atan2(eye.x - middle.x, middle.z - eye.z)); round = round === round ? round + wrap(direct - round) : direct;
-      around(eye, at, k, now.craft, middle, along, round); shows(now, along);
+      if (u <= 0 || !stand) return fov; const k = soft(u), c = now.craft; c.x = craft.x; c.z = craft.z; c.heading = craft.heading;
+      // Round the aircraft on the side on which they are. (It may turn on its feet meanwhile: as long as nothing is left of the way back the shorter one is taken.)
+      const direct = wrap(atan2(at.x - c.x, c.z - at.z) - atan2(eye.x - c.x, c.z - eye.z)); round = round === round && k < 1 ? round + wrap(direct - round) : direct; around(eye, at, k, c, c, along, round); shows(now, along);
       if (view.fresh) { view.fresh = false; view.yaw = one.yaw; view.pitch = one.pitch; view.fov = one.fov; } const ease = 1 - Math.exp(-6 * dt); view.yaw += wrap(one.yaw - view.yaw) * ease; view.pitch += (one.pitch - view.pitch) * ease; view.fov += (one.fov - view.fov) * ease;
-      const by = wrap(view.yaw - yaw); turned = turned === turned ? turned + wrap(by - turned) : round + wrap(by - round);
-      eye.set(along.x, along.y, along.z); euler.set(mix(euler.x, view.pitch, k), euler.y - turned * k, euler.z * (1 - k), "YXZ"); turn.setFromEuler(euler); return mix(fov, view.fov, k);
+      // Between the two it looks at what lies between what each of them looks at, as far off as the aircraft: so that stays in the picture all the way.
+      const ahead = (from: Spot, a: number, b: number, far: number, out: Spot): void => { out.x = from.x + sin(a) * cos(b) * far; out.y = from.y + sin(b) * far; out.z = from.z - cos(a) * cos(b) * far; };
+      ahead(eye, yaw, euler.x, hypot(eye.x - c.x, eye.z - c.z), here); ahead(along, view.yaw, view.pitch, hypot(along.x - c.x, along.z - c.z), there); const dx = mix(here.x, there.x, k) - along.x, dy = mix(here.y, there.y, k) - along.y, dz = mix(here.z, there.z, k) - along.z;
+      eye.set(along.x, along.y, along.z); euler.set(atan2(dy, hypot(dx, dz)), -atan2(dx, -dz), euler.z * (1 - k), "YXZ"); turn.setFromEuler(euler); return mix(fov, view.fov, k);
     },
   };
 }

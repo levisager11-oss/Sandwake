@@ -27,7 +27,7 @@ function play(s: Stage, each: (q: { t: number; act: string; share: number; eye: 
     const scene: Scene | null = act && { of: o, act, craft: { x, y: base, z, heading: s.heading, long, wide, back, high: hip.y - base + 0.5 }, side, pivot: { x: foot.x, y: base, z: foot.z }, seat: hip, who: { ...who }, from: { x: x + Math.sin(a) * s.away, y: s.ground(x + Math.sin(a) * s.away, z - Math.cos(a) * s.away), z: z - Math.cos(a) * s.away }, also: null };
     if (t >= touch) o.leave();
     o.update(scene, { ground: s.ground, stone: s.stone }, { ...s.screen, sun: { x: 0.6, y: 0.5, z: -0.6 }, calm: !!s.calm, plate: false }, chase.eye, DT);
-    eye.copy(chase.eye); turn.copy(chase.turn); const fov = o.place(eye, turn, chase.fov, { x, z }); each({ t, act: act ?? "sits", share: o.share, eye, turn, fov, scene, chase });
+    eye.copy(chase.eye); turn.copy(chase.turn); const fov = o.place(eye, turn, chase.fov, { x, z, heading: s.heading }); each({ t, act: act ?? "sits", share: o.share, eye, turn, fov, scene, chase });
   }
 }
 const camera = (q: { eye: Vector3; turn: Quaternion; fov: number }, { width, height: h }: { width: number; height: number }): PerspectiveCamera => { const c = new PerspectiveCamera(q.fov, width / h, 0.1, 3000); c.position.copy(q.eye); c.quaternion.copy(q.turn); c.updateMatrixWorld(); return c; };
@@ -65,6 +65,19 @@ describe("the camera that looks on", () => {
       expect(quick, kind + " m/s").toBeLessThan(26); expect(spin, kind + " radians a second").toBeLessThan(2.6); expect(zoom, kind + " degrees a second").toBeLessThan(70);
     }
   });
+  it("keeps the aircraft in the picture and stays clear of it when that turns on its feet under whoever has just sat down", () => {
+    for (const kind of ["heron", "lammer", "kestrel"] as const) for (const by of [3.0, -3.0, 1.6]) for (const wait of [0, 1.8]) {
+      const { long, wide, back } = footprint(kind), x = 40, z = 90, h0 = 0.7, foot = { x: x + Math.cos(h0) * (wide + 0.5), y: 0, z: z + Math.sin(h0) * (wide + 0.5) }, seat = { x, y: 2.6, z }, o = createOnlooker(), size = 0.55 + 0.45 * long / 5, eye = new Vector3(), turn = new Quaternion(); let was: { eye: Vector3; turn: Quaternion } | null = null, quick = 0, spin = 0, out = 0, close = 9, heading = h0;
+      for (let t = 0; t < 14; t += DT) {
+        // (They sit after seven seconds; it turns in some two, and the camera behind it comes along.)
+        heading = h0 + by * Math.min(1, Math.max(0, (t - 7) / 1.8)); const chase = new Vector3(x - Math.sin(heading) * 18 * size, 7 * size, z + Math.cos(heading) * 18 * size), look = new Quaternion().setFromEuler(new Euler(-0.2, -heading, 0, "YXZ"));
+        const scene: Scene | null = t < 7 + wait ? { of: o, act: "climbs", craft: { x, y: 0, z, heading, long, wide, back, high: 2.8 }, side: 1, pivot: foot, seat, who: { x, y: t < 7 ? 0 : 2.2, z }, from: { x: x + 40, y: 0, z }, also: null } : null;
+        o.update(scene, { ground: flat, stone: far }, { ...WIDE, sun: { x: 0.6, y: 0.5, z: -0.6 }, calm: false, plate: false }, chase, DT); eye.copy(chase); turn.copy(look); const fov = o.place(eye, turn, 62, { x, z, heading }); if (o.share) close = Math.min(close, beside(kind, heading, eye.x, eye.z)); const p = seen(camera({ eye, turn, fov }, WIDE), { x, y: 1.8, z }); if (Math.abs(p.x) > 1 || Math.abs(p.y) > 1) out++;
+        if (was) { quick = Math.max(quick, eye.distanceTo(was.eye) / DT); spin = Math.max(spin, turn.angleTo(was.turn) / DT); } was = { eye: eye.clone(), turn: turn.clone() };
+      }
+      const what = kind + " " + by + " " + wait; expect(out, what + ": pictures without it").toBe(0); expect(close, what).toBeGreaterThan(1.1); expect(quick, what + " m/s").toBeLessThan(wait ? 38 : kind === "lammer" ? 90 : 62); expect(spin, what + " radians a second").toBeLessThan(wait ? 2.9 : 5.5);
+    }
+  });
   it("gives way at the first touch, at once and for good, and is back within a second and a half", () => {
     let on = 0, late = 1, again = 0, back = 0, off = 9;
     play({ kind: "heron", heading: 0.7, from: 1.2, away: 48, ground: flat, stone: far, screen: WIDE }, (q) => { if (q.t < 5) { on = Math.max(on, q.share); return; } if (q.t > 5.05 && q.t < 5.3) back = Math.max(back, q.share); if (q.t > 6.5) { late = Math.min(late, q.share); again = Math.max(again, q.share); off = Math.min(off, q.eye.distanceTo(q.chase.eye)); } }, 5);
@@ -82,7 +95,7 @@ describe("the camera that looks on", () => {
       for (let t = 0; t < 11; t += DT) {
         const u = Math.max(0, Math.min(1, (t - 3.3) / 1.5)), v = Math.max(0, Math.min(1, t / 3.6)), who = { x: foot.x + (meet.x - foot.x) * 0.93 * u, y: t < 3 ? 2 - t * 0.6 : 0, z: foot.z + (meet.z - foot.z) * 0.93 * u }, also = { x: gate.x + (meet.x - gate.x) * 0.97 * v, y: 0, z: gate.z + (meet.z - gate.z) * 0.97 * v };
         const scene: Scene = { of: o, act: t < 5 ? "home" : "meets", craft: { x, y: 0, z, heading, long, wide, back, high: 2.8 }, side, pivot: meet, seat: { x, y: 2.2, z }, who, from: gate, also };
-        o.update(scene, { ground: flat, stone: far }, { ...screen, sun: { x: 0.6, y: 0.5, z: -0.6 }, calm: false, plate: true }, chase, DT); eye.copy(chase); turn.copy(look); const fov = o.place(eye, turn, 62, { x, z }); if (t < 2.6) continue;
+        o.update(scene, { ground: flat, stone: far }, { ...screen, sun: { x: 0.6, y: 0.5, z: -0.6 }, calm: false, plate: true }, chase, DT); eye.copy(chase); turn.copy(look); const fov = o.place(eye, turn, 62, { x, z, heading }); if (t < 2.6) continue;
         // (First whoever climbs down is in it, then both.)
         const cam = camera({ eye, turn, fov }, screen); for (const p of t < 5.9 ? [who] : [who, also]) for (const up of [0, 1.9]) { const q = seen(cam, p, up), px = (q.x * 0.5 + 0.5) * screen.width, py = (0.5 - q.y * 0.5) * screen.height; all++; if (px < 0 || py < 0 || (screen === TALL ? px > screen.width || py > screen.height * 0.5 : px > screen.width - 324 || py > screen.height)) out0++; }
       }

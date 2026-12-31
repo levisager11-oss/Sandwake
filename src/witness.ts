@@ -30,12 +30,14 @@ export interface Witness {
 const STORM = 340, WORTH = 95, STILL = 0.35;
 /** A mouse that is moved so far in half a second wants something (pixels). */
 const MOVED = 130;
+/** So long one still looks at it after they have sat down, if it turns on its feet (s). */
+const TURNS = 2.4;
 
 export function createWitness(o: { course: Course; seen(): Flight; solids: readonly Solid[]; sun(): Spot; input?: { readonly controls: Controls; readonly source: Source } }): Witness {
   const { course } = o, look = createOnlooker(), near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null }, at = { x: 0, z: 0, y: 0 };
-  let touched = false, moved = 0, still = 0, waits = 0, on = false, target: Spot | null = null;
+  let touched = false, moved = 0, still = 0, waits = 0, on = false, target: Spot | null = null, headed = 0, turning = false;
   /** Whom one has begun to look at; from whom one has turned away; and where they came from. */
-  let begun: object | null = null, left: object | null = null, came: { of: object; from: Spot } | null = null, there: { h: Haven | null; room: Room } | null = null;
+  let begun: object | null = null, left: object | null = null, came: { of: object; from: Spot; foot: { x: number; z: number } } | null = null, there: { h: Haven | null; room: Room } | null = null;
   if (typeof window !== "undefined") {
     for (const e of ["pointerdown", "keydown", "wheel"] as const) window.addEventListener(e, () => { touched = true; }, { capture: true, passive: true });
     window.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") moved += Math.min(60, Math.hypot(e.movementX, e.movementY)); }, { capture: true, passive: true });
@@ -51,19 +53,21 @@ export function createWitness(o: { course: Course; seen(): Flight; solids: reado
   }
   /** What there is to be seen, if anything; and at which haven. */
   function scene({ s, home, figure, hull, seat }: Shows): { q: Scene; h: Haven | null } | null {
-    const comes = s && (s.mood === "runs" || s.mood === "boards") ? s : null, one = home?.c.one; if (!comes && (!one || one.mood === "gone" || one.mood === "home" && one.been > 0.5)) return null;
-    const f = o.seen(), base = f.y - f.spec.stand, b = hull(), high = seat(), craft = { x: f.x, y: base, z: f.z, heading: f.heading, long: b.long, wide: b.wide, back: b.back, high: high - base + 0.4 }, sits = { x: b.hip.x, y: high, z: b.hip.z };
+    // (Once they sit it turns on its feet to where the air is free: one sees that as well, and only then is it known where behind it is.)
+    const sits = !!s && s.mood === "rides" && begun === s && s.been < TURNS && (s.been < 0.25 || turning), comes = s && (s.mood === "runs" || s.mood === "boards" || sits) ? s : null, one = home?.c.one; if (!comes && (!one || one.mood === "gone" || one.mood === "home" && one.been > 0.5)) return null;
+    const f = o.seen(), base = f.y - f.spec.stand, b = hull(), high = seat(), craft = { x: f.x, y: base, z: f.z, heading: f.heading, long: b.long, wide: b.wide, back: b.back, high: high - base + 0.4 }, chair = { x: b.hip.x, y: high, z: b.hip.z };
     if (comes) {
-      const { w, side, mood } = comes, foot = footOf(b, side); if (mood === "runs" && Math.hypot(w.x - foot.x, w.z - foot.z) > WORTH) return null; if (came?.of !== comes) came = { of: comes, from: { x: w.x, y: w.y, z: w.z } };
-      return { h: null, q: { of: comes, act: mood === "runs" ? "comes" : "climbs", craft, side, pivot: { x: foot.x, y: base, z: foot.z }, seat: sits, who: mood === "boards" && figure ? figure : w, from: came.from, also: null } };
+      const { w, side, mood } = comes, foot = sits && came?.of === comes ? came.foot : footOf(b, side); if (mood === "runs" && Math.hypot(w.x - foot.x, w.z - foot.z) > WORTH) return null; if (came?.of !== comes) came = { of: comes, from: { x: w.x, y: w.y, z: w.z }, foot }; came.foot = foot;
+      return { h: null, q: { of: comes, act: mood === "runs" ? "comes" : "climbs", craft, side, pivot: { x: foot.x, y: base, z: foot.z }, seat: chair, who: sits ? { ...chair, y: high - 0.5 } : mood === "boards" && figure ? figure : w, from: came.from, also: null } };
     }
     const { c, h } = home!, { kin, gate, meet } = c, y = h.table.top;
-    return { h, q: { of: c, act: one!.mood === "leaves" || one!.mood === "goes" ? "home" : "meets", craft, side: c.side, pivot: { x: meet.x, y, z: meet.z }, seat: sits, who: one!.mood === "leaves" && figure ? figure : one!.w, from: { x: gate.x, y, z: gate.z }, also: kin.mood === "gone" ? null : kin.w } };
+    return { h, q: { of: c, act: one!.mood === "leaves" || one!.mood === "goes" ? "home" : "meets", craft, side: c.side, pivot: { x: meet.x, y, z: meet.z }, seat: chair, who: one!.mood === "leaves" && figure ? figure : one!.w, from: { x: gate.x, y, z: gate.z }, also: kin.mood === "gone" ? null : kin.w } };
   }
   return {
     get on() { return on; }, get at() { return look.share > 0.5 ? look.at : null; },
     films(v, what) {
-      const { dt } = v, all = v.free ? scene(what) : null, hands = busy(); if (dt > 0) { touched = false; moved *= Math.exp(-2.2 * dt); still = hands ? 0 : still + dt; }
+      const { dt } = v; if (dt > 0) { const h = o.seen().heading; turning = Math.abs(Math.atan2(Math.sin(h - headed), Math.cos(h - headed))) > 0.12 * dt; headed = h; }
+      const all = v.free ? scene(what) : null, hands = busy(); if (dt > 0) { touched = false; moved *= Math.exp(-2.2 * dt); still = hands ? 0 : still + dt; }
       // It begins once the hands are still, and is over for good as soon as they are not.
       if (all && hands && begun === all.q.of) { left = begun; look.leave(); }
       const q = all && all.q.of !== left && !danger() ? all : null; if (q && still > STILL) begun = q.q.of; const goes = !!q && begun === q.q.of; waits = q ? waits + dt : 0;
