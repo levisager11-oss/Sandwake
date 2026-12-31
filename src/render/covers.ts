@@ -60,6 +60,8 @@ export interface Covers {
   begin(): void;
   /** Puts a piece of the net, `wide` metres each way from (x, z), where it belongs. Whether the dunes have to be drawn there too. */
   sort(x: number, z: number, wide: number, bx: number, bz: number, ring: number): boolean;
+  /** Whether the canyon or the coast begins somewhere in the piece that was asked for last: then the dunes in it follow the same rule for walls as what lies on them (`walled` in sand.ts). They are told by half a ring more. */
+  readonly walled: boolean;
   end(): void;
   /** Where something is cut out of the ground for a cave (in the world, and how wide), or null: only the pieces there are drawn with a shader that may leave something out. */
   hole: { x: number; z: number; r: number } | null;
@@ -89,7 +91,7 @@ export function createCovers(vertex: string, uniforms: Record<string, IUniform>,
     group.add(c.whole.mesh, c.edge.mesh, c.mouth.mesh);
     c.state = "new";
   })();
-  let at = [0, 0], breath = 0, firsts = "";
+  let at = [0, 0], breath = 0, firsts = "", walled = false;
   const nearest = (state: Cover["state"]): Cover | undefined => covers.filter((c) => c.state === state).sort((a, b) => depthOf(b.land, at[0], at[1]) - depthOf(a.land, at[0], at[1]))[0];
   const all: Covers = {
     group, hole: null, rest: false, idle: false,
@@ -100,9 +102,12 @@ export function createCovers(vertex: string, uniforms: Record<string, IUniform>,
     },
     near: (x, z, far = EARLY) => { if (far === Infinity) for (const c of covers) c.soon = true; return Promise.all(Math.max(Math.abs(x), Math.abs(z)) + far < HOME ? [] : covers.filter((c) => c.state !== "ready" && depthOf(c.land, x, z) + far > 0).map(start)); },
     begin() { for (const c of covers) { c.whole.begin(); c.edge.begin(); c.mouth.begin(); } },
+    get walled() { return walled; },
     sort(x, z, wide, bx, bz, ring) {
-      if (Math.max(Math.abs(x), Math.abs(z)) + wide < HOME) return true;
+      walled = false; if (Math.max(Math.abs(x), Math.abs(z)) + wide < HOME) return true;
       const mx = x + wide / 2, mz = z + wide / 2, reach = wide * 0.7072 * STEEPEST;
+      // (Whether its shaders are ready or not: pieces side by side have to agree on where the points between them lie.)
+      walled = depthOf("canyon", mx, mz) + reach > 0 || depthOf("coast", mx, mz) + reach > 0;
       let dunes = true;
       for (const c of covers) {
         const depth = depthOf(c.land, mx, mz);
@@ -111,7 +116,7 @@ export function createCovers(vertex: string, uniforms: Record<string, IUniform>,
         if (depth > WIDE && leastDepth(c.land, x, z, wide) > WIDE + 0.15 * wide) {
           const h = all.hole, cut = h !== null && c.land === "canyon" && Math.max(x - h.x, h.x - x - wide, z - h.z, h.z - z - wide) < h.r;
           (cut ? c.mouth : c.whole).add(bx, bz, ring); dunes = false;
-        } else c.edge.add(bx, bz, ring);
+        } else c.edge.add(bx, bz, walled ? ring + 0.5 : ring);
       }
       return dunes;
     },

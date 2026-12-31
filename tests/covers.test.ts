@@ -1,6 +1,7 @@
-import type { InstancedBufferGeometry, Mesh, ShaderMaterial } from "three";
+import { BufferGeometry, Float32BufferAttribute, type InstancedBufferGeometry, type Mesh, type ShaderMaterial } from "three";
 import { describe, expect, it } from "vitest";
 import { createCovers } from "../src/render/covers";
+import { depthOf } from "../src/world/lands";
 
 describe("the ground of the other lands", () => {
   it("is only drawn where it lies, over the dunes on its border and without them inside, and not before its shaders are there", async () => {
@@ -51,6 +52,17 @@ describe("the ground of the other lands", () => {
     for (let i = 1; i < said.length; i++) expect(said[i][0] - said[i - 1][0]).toBeGreaterThanOrEqual(30);
     expect(Object.values(c.told)).toEqual(["ready", "ready", "ready", "ready"]); expect(order).toHaveLength(8);
     c.dispose();
+  });
+  it("and the dunes below it move their points by one rule: both are told where the canyon or the coast begins, and pieces side by side agree on the line between them", async () => {
+    // (They did not: the coast followed the rule for walls and the sand under it did not, so it stood through the grass in jagged patches and through the cliffs in triangles, in every ring where the net gets coarser.)
+    const c = createCovers("void main() {}", {}, 4000, 8, () => Promise.resolve()); const net = new BufferGeometry().setAttribute("position", new Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 0, 1], 3)).setIndex([0, 1, 2]); c.shape(net, net); await c.near(0, 0, Infinity); c.begin(); c.end(); let told = 0, plain = 0;
+    const rings = (land: string): number[] => { const m = c.group.children.filter((q) => (q as Mesh<InstancedBufferGeometry, ShaderMaterial>).material.name === land)[1] as Mesh<InstancedBufferGeometry>, a = m.geometry.getAttribute("aBlock"); return Array.from({ length: m.geometry.instanceCount }, (_, k) => a.getZ(k)); };
+    for (const [land, x0, z0] of [["coast", -24000, 44000], ["coast", 40000, 44000], ["canyon", -8000, -58000], ["salt", -60000, -4000]] as const) for (const wide of [250, 1000, 4000]) {
+      c.begin(); const n = 16000 / wide, flags = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, k) => { c.sort(x0 + i * wide, z0 + k * wide, wide, i, k, 3); return c.walled; })); c.end();
+      for (let i = 0; i < n; i++) for (let k = 0; k < n; k++) for (const [di, dk] of [[1, 0], [0, 1]]) if (i + di < n && k + dk < n && flags[i][k] !== flags[i + di][k + dk]) for (let q = 0; q <= 8; q++) { const x = x0 + (i + di) * wide + (dk ? q / 8 * wide : 0), z = z0 + (k + dk) * wide + (di ? q / 8 * wide : 0); expect(Math.max(depthOf("coast", x, z), depthOf("canyon", x, z)), [land, wide, x, z].join(" ")).toBeLessThanOrEqual(0); }
+      if (land === "salt") { plain += flags.flat().filter(Boolean).length; continue; } const all = rings(land); expect(all.length).toBeGreaterThan(0); told += all.length; for (const r of all) expect(r).toBe(3.5);
+    }
+    expect(told).toBeGreaterThan(50); expect(plain).toBe(0); c.sort(1000, 1000, 500, 0, 0, 3); expect(c.walled).toBe(false); c.dispose();
   });
   it("is all there after loading where that is asked for", async () => {
     const c = createCovers("void main() {}", {}, 20, 8, () => Promise.resolve());

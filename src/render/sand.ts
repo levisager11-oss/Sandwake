@@ -90,10 +90,15 @@ centroid out vec2 vLean; // how the ground slopes round there, as far as a trian
 centroid out float vTall;
 #endif
 #ifndef ALONE
-${STEEP_NOISE_GLSL}${BORDERS_GLSL}
-uniform vec2 uOrigin;
 out float vDeep; // how far inside its border the place lies (m)
 #endif
+#endif
+#ifndef ALONE
+${STEEP_NOISE_GLSL}${BORDERS_GLSL}
+uniform vec2 uOrigin;
+// How far the points of a place follow the rule for walls (see below). At the border of the canyon and of the coast the dunes lie under them for two and a half kilometres, and both have to be the very same surface:
+// so both ask this. (One of them followed that rule and the other did not: the sand stood through the grass in jagged patches, and through a cliff in triangles as high as itself.)
+float walled(vec2 at) { vec4 d = depths(at + uOrigin); return smoothstep(0.0, 300.0, max(d[${LANDS.indexOf("canyon")}], d[${LANDS.indexOf("coast")}])); }
 #endif
 invariant gl_Position; // where a land begins it is drawn over the dunes, in the very same places
 centroid out vec3 vPos;
@@ -149,11 +154,17 @@ void main() {
     vec2 leans = gLean;
     if (or_ != next) { vec3 o = place(ring + 1, or_, uAt[ring].xy + vec2(or_ - uStart[ring].xy) * wide, wide * 2.0, lay2); if (abs(o.y - p.y) + 1.5 < abs(q.y - p.y)) { q = o; lay = lay2; leans = gLean; } }
     float go = k;
-#if defined(LAND) && (LAND == ${LANDS.indexOf("canyon")} || LAND == ${LANDS.indexOf("coast")})
-    // First those that keep their height, then the others. For where the squares are larger a wall sends other points to each of its edges, and what is on the rim here may be at the foot of the upper wall there: were all of
+    // Where there are walls: first those that keep their height, then the others. For where the squares are larger a wall sends other points to each of its edges, and what is on the rim here may be at the foot of the upper wall there: were all of
     // them to go at once, the rim would lose its points before the new ones have come, and little nicks would hang along it.
-    go = clamp(2.0 * k - smoothstep(${LEVEL[0].toFixed(1)}, ${LEVEL[1].toFixed(1)}, abs(q.y - p.y)), 0.0, 1.0);
+#if !defined(ALONE)
+    // (Only where such a border is do the dunes ask at all: whoever lists the pieces says so, with half a ring more.)
+    float walls = fract(aBlock.z) > 0.25 ? walled(p.xz) : 0.0;
+#elif LAND == ${LANDS.indexOf("canyon")} || LAND == ${LANDS.indexOf("coast")}
+    const float walls = 1.0;
+#else
+    const float walls = 0.0;
 #endif
+    if (walls > 0.0) go = mix(k, clamp(2.0 * k - smoothstep(${LEVEL[0].toFixed(1)}, ${LEVEL[1].toFixed(1)}, abs(q.y - p.y)), 0.0, 1.0), walls);
     p = mix(p, q, go); vLay = mix(vLay, lay, go); lean = mix(lean, leans, go);
   }
 #if defined(LAND) && defined(ALONE)
@@ -368,7 +379,7 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
           if (i > inner && bx > 0 && bx < 3 && bz > 0 && bz < 3) continue;
           // (Points may lie outside of their piece: the ring is a cell further on now and then, and onto the rim of a wall they come from up to 1.6 cells away.)
           if (!seen(at[i * 3] + (bx * q - 3) * c, at[i * 3 + 1] + (bz * q - 3) * c, (q + 6) * c, tall)) continue;
-          if (covers.sort((start[i * 4] + bx * q - 2) * c, (start[i * 4 + 1] + bz * q - 2) * c, (q + 4) * c, bx * q, bz * q, i)) own.add(bx * q, bz * q, i);
+          if (covers.sort((start[i * 4] + bx * q - 2) * c, (start[i * 4 + 1] + bz * q - 2) * c, (q + 4) * c, bx * q, bz * q, i)) own.add(bx * q, bz * q, covers.walled ? i + 0.5 : i);
         }
       }
       own.end(); covers.end();
