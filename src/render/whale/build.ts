@@ -1,6 +1,6 @@
 // The mesh of the whale: everything of it in one list of points, stretched out straight as whale-form.ts has it. The graphics card bends it (whale.glsl.ts). Built a little at a time while one flies.
 import { BufferAttribute, BufferGeometry, Sphere, Vector3 } from "three";
-import { deepAt, FIN, FLUKE, HINGE, jawAt, LIP, lipAt, lower, MOUTH, rimAt, topAt, trunk, upper, wideAt } from "../../world/whale-form";
+import { EYE, deepAt, FIN, FLUKE, HINGE, jawAt, LIP, lipAt, lower, MOUTH, rimAt, topAt, trunk, upper, wideAt } from "../../world/whale-form";
 import { ALONG, arc, BALEEN, bell, blown, dice, FLESH, goes, HIDE, IRON, LEFT, List, LOWER, mix, PLATES, point, RIGHT, ROPE, ROUND, smooth, TAIL, TRUNK, UPPER, WOOD } from "./parts";
 import { shells } from "./crusts";
 import { eyes } from "./eye";
@@ -23,7 +23,7 @@ export function* build(level: number): Generator<undefined, BufferGeometry> {
   const rows = rowsOf(along); const half = round / 2;
   // (Round it the points lie closer on the ridge and where the grooves are; and the corner of the mouth is one of them.)
   const top = Math.round(half * 0.46), turn = (j: number): number => { const k = j - half, m = abs(k); return sign(k) * (m <= top ? MOUTH * (m / top) ** 1.12 : MOUTH + (PI - MOUTH) * (m - top) / (half - top)); };
-  yield* l.net(along, round, HIDE, TRUNK, (i, j, p) => { const s = at(rows, i), a = turn(j); trunk(s, a, r); p.s = s; p.b = r.b; p.h = r.h; p.u = arc(s, a); p.v = GROOVES * (abs(a) - MOUTH) / (PI - MOUTH) / 2 * sign(a); p.much = grooved(s, a); p.more = blown(s, a); p.open = 1; }); yield;
+  yield* l.net(along, round, HIDE, TRUNK, (i, j, p) => { const s = at(rows, i), a = turn(j); trunk(s, a, r); p.s = s; p.b = r.b; p.h = r.h; /* (Behind its eye the head is hollow, or its skin would show in the corners: eye.ts lies over it.) */ p.b -= sign(p.b) * 0.9 * smooth(1.45, 0.75, hypot((s - EYE.s) / 1.15, p.h - EYE.h)); p.u = arc(s, a); p.v = GROOVES * (abs(a) - MOUTH) / (PI - MOUTH) / 2 * sign(a); p.much = grooved(s, a); p.more = blown(s, a); p.open = 1; }); yield;
   // --- The upper jaw: its outside, then its roof.
   const ahead = Math.round(along * 0.27), front = (i: number): number => { const t = i / ahead; return HINGE - (HINGE + 0.35) * (1 - (1 - t) ** 1.0) * (0.72 + 0.28 * t); };
   yield* l.net(ahead, top * 2, HIDE, UPPER, (i, j, p) => { const s = front(i), k = (j - top) / top, e = sign(k) * abs(k) ** 1.12; upper(s, e, r); if (i > ahead - 1e-6) { r.b *= 0.02; r.h = mix(rimAt(0), topAt(0), 0.4); } p.s = s; p.b = r.b; p.h = r.h; p.u = arc(s, e * MOUTH); p.v = 0; p.much = goes(s); p.more = 0; p.open = 1; }, true);
