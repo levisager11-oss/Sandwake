@@ -593,7 +593,7 @@ Somebody who knew nothing of 1.3 played all of it and wrote down thirty faults. 
 - **Barnacles stand where the painted skin knows of them** (`crusts.ts`): so each has its dark rim and its sand. Below 13 cm they are only small cones.
 - **Where it meets the ground there is no line.** Round it, at up to 72 places, the game asks where its skin goes into the sand, and heaps sand there: a quiet drift where it sleeps, a torn ring that boils where it bursts out. That belongs to the mesh of the falling sand, so it is no picture more. It costs a fifth of a millisecond while it sleeps and two thirds while it leaps.
 - **What the whale has turned over is darker sand without ripples,** as it is when one digs. That, a taller plume and some birds that wheel over the crest are what one sees of the wave at noon; the wave itself has not changed.
-- **In the cockpit** the light goes when it towers over one, sand rattles on the glass, and one's head turns back to it as far as a head can, unless the camera is a calm one.
+- **In the cockpit** the light goes when it towers over one, sand rattles on the glass, and one leans out over the edge and looks back at it over one's shoulder, as far as a head can turn (120 degrees), unless the camera is a calm one. (It is below and behind one within a second: from the middle of the seat one only saw the wall of the cabin.)
 
 ## 1.4, part 5: the graveyard of whales (from 2026-12-30)
 
