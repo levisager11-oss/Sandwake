@@ -43,7 +43,7 @@ function hangs(f: Flight, aim: Aimed, c: Controls, eye: Vec3, ground: (x: number
   if (c.beat > 0.15) c.pulls = smooth(0.4, 0.62, aim.pitch);
   c.spins = 0; let q = holds.get(f); if (!q) holds.set(f, q = { t: f.t, rises: 9, off: 0, yaw: aim.yaw, pitch: aim.pitch, since: 0, asked: 9, dx: 1e9, dz: 0 });
   // (Whoever points up while it stands on the ground wants to go up.)
-  const dt = clamp(f.t - q.t, 0, 0.1); q.t = f.t; if (f.onSand) q.rises = 0.5; else if (f.hang < 0.02 && f.above > 5) q.rises = 9; if (f.hang < 0.4) { q.off = q.since = 0; q.asked = 9; q.dx = 1e9; return; }
+  const dt = clamp(f.t - q.t, 0, 0.1), long = Math.abs(f.t - q.t) > 0.5; q.t = f.t; if (long) { q.off = q.since = 0; q.asked = 9; q.dx = 1e9; } if (f.onSand) q.rises = 0.5; else if (f.hang < 0.02 && f.above > 5) q.rises = 9; if (f.hang < 0.4) { q.off = q.since = 0; q.asked = 9; q.dx = 1e9; return; }
   c.x = 0; c.spins = clamp(turnTo(f.heading, aim.yaw) * 1.9, -1, 1); c.y = 0;
   // Off it goes, and on until it flies: unless one points up and beats once more.
   const beats = c.beat > 0.15, ahead = aim.pitch > AHEAD[0] && aim.pitch < AHEAD[1]; q.off = !beats && ahead ? q.off + dt : 0;
