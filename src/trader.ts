@@ -17,11 +17,12 @@ import { createTraderModel, SEEN, type TraderModel } from "./render/trader";
 import type { Afoot } from "./run/afoot";
 import { createShip, type Ship } from "./run/aboard";
 import { helmOf, newDeckLife, voiceOn, type DeckLife, type Stands } from "./run/deckfolk";
+import { EASES, errandStep, holdsBack, meetsIn, newErrand, type Errand } from "./run/goods";
 import { ROPES } from "./run/moor";
 import { comesOn, crossing, roaming, waitsFor } from "./run/passage";
 import type { Run } from "./run/run";
 import { bargain, givesOf, strike, type WareId } from "./run/trade";
-import { createHavenUi } from "./ui/haven";
+import { createHavenUi, n as spelled } from "./ui/haven";
 import { createHidden } from "./ui/hidden";
 import { T } from "./ui/texts";
 import { DECK, foresee, newShipPose, shipAt, type Passage } from "./world/ship-way";
@@ -41,11 +42,15 @@ const BEFORE = 1.9, GREETS = 1.2;
 const TIES = 2.4, STORMS = 1500;
 /** How much better one sees with a spare lamp, where it is dark. */
 const BRIGHTER = 0.55;
+/** With goods for it: so long after the leg has begun one is told what to do, and so long after they have been handed over the storm still holds back, so that one gets off the deck (s). The mark over its deck, and over the trader's table, is so high (m). */
+const TOLD = 2.5, LIFTS = 20, MARK = 14, OVER = 3.4;
 /** So fast the ship is moved along if the clock that all share says something else (s in a second). */
 const TUNES = 0.03;
 
 /** Friends who roam meet the ship their keeper says there is: that one, whether oneself is the keeper, the dice, the clock they share (s), and how one says it. */
 export interface Roams { ship: SharedShip | null; keeps: boolean; seed: number; past: number; says(s: SharedShip): void }
+
+export interface Led { x: number; y: number; z: number; name: string; far: number; left: number }
 
 export interface Trader {
   /** The ship that flies here now; null: none. */
@@ -65,7 +70,11 @@ export interface Trader {
   beside(seen: Flight, high?: boolean): Flight;
   /** Keeps a rope's end on deck. */
   inboard(at: { x: number; y: number; z: number }): void;
-  /** What one can do where one stands: trade, or leave it. */
+  /** To where one is led before the haven, as long as one has goods for the ship on board and can still get there: to where one meets it, and once one stands on it to the trader's table. How far that is, and how far it lies from the haven (m); null: straight on to the haven. `on`: one is on foot. */
+  leads(seen: Flight, on: { x: number; y: number; z: number } | null): Led | null;
+  /** The storm holds back, for one is just bringing it what it needs. */
+  readonly fetches: boolean;
+  /** What one can do where one stands: hand over what one has for the ship, trade, or leave it. */
   offer(at: { x: number; z: number } | null): { says: string; act(): void } | null;
   /** Every picture, before anything moves: finds out whether one comes, makes it ready, and lets those on deck live. `real`: seconds, though the game may stand still. */
   frame(dt: number, s: { mode: string; afoot: Afoot | null; roams: Roams | null; decks: readonly OnDeck[] }): void;
@@ -95,6 +104,8 @@ export function createTrader(o: {
   const { course, input } = o, rel = {} as Flight, where = newShipPose(), plate = createHavenUi(o.root), hidden = createHidden(o.root), spot = { x: 0, y: 0, z: 0 }, looks = new Vector3(), nose = new Vector3();
   let model: TraderModel | null = null, ready = false, asked = false, ship: Ship | null = null, there = 0, gone: Ship | null = null, life: DeckLife | null = null, lit = 1, level = o.level;
   let run: Run | null = null, work: Generator<undefined, Passage | null> | null = null, ahead: Generator<undefined, void> | null = null, aheadTo = 0, waits = 0, many = 0, seed = 0, traded = false, greets = 0, empty = 0, moved = 0, ties = 0, hinted = false, stormed = false, next = 0;
+  /** One has set out with goods for the ship; for how long they have been handed over (s, -1: they have not); the storm holds back. */
+  let errand: Errand | null = null, gave = -1, eases = false; const led: Led = { x: 0, y: 0, z: 0, name: "", far: 0, left: 0 }, meets = newShipPose(), goods = (): boolean => !!ship && !!errand && course.freight?.task.type === "ship" && !course.run.end;
   const lamp = new Mesh(new SphereGeometry(0.075, 10, 8), new MeshBasicMaterial({ color: new Color(7, 3.7, 1.25) })); lamp.visible = false; lamp.frustumCulled = false;
   const mine = (id: WareId): boolean => !!course.journey.wares?.includes(id);
 
@@ -113,6 +124,16 @@ export function createTrader(o: {
     const g = givesOf(course.journey, course.run.free ? null : course.way); if (!life) return; if (!g) { life.speak("thinks"); o.tell(T.nothingToGive, 5); return; }
     life.speak("greets"); life.deals = true; greets = GREETS; empty = 0;
   }
+  /** What one has brought the ship is handed over and paid. */
+  function hands(): void {
+    const much = course.deliver(); if (much === null) return; gave = 0; o.knock(); if (life) { life.speak("agrees"); life.fetch(true, null); } o.tell(T.shipPaid.replace("*", spelled(much)), 6);
+  }
+  /** Every picture on such a leg. */
+  function brought(f: Flight, dt: number): void {
+    const { run: now } = course, stands = trader.holds(f), has = goods(); if (gave >= 0) gave += dt; eases = false; if (!ship || !errand || now.end) return;
+    if (has) { const was = errand.missed; errandStep(errand, ship.at, f, now.goal, now.storms && now.calm <= 0 ? now.storm : null, dt); if (errand.missed && !was) o.tell(T.shipGone, 6); if (!hinted && now.time > TOLD) { hinted = true; o.tell(T.shipCrosses, 7); } }
+    eases = has ? !errand.missed && holdsBack(ship.at, f, stands) : stands && gave >= 0 && gave < LIFTS; if (eases) now.eases = Math.min(now.eases ?? 1, EASES);
+  }
   function deals(): void {
     const j = course.journey, { run } = course, g = givesOf(j, run.free ? null : course.way); if (!g || !life) { closes(); return; } const f = o.flight(), dice = run.free ? seed + many : course.dice;
     input.walk(false);
@@ -127,13 +148,14 @@ export function createTrader(o: {
     const by = Math.abs(hands.x) > Math.abs(hands.y) ? hands.x : -hands.y; moved = Math.max(0, moved - dt); if (Math.abs(by) > blind && moved <= 0) { plate.steer(by > 0 ? 1 : -1); moved = 0.32; } else if (Math.abs(by) < blind * 0.5) moved = 0;
     empty = hands.beat > 0.3 ? (empty > 0.6 ? -1 : 0) : Math.max(0, empty) + dt; if (empty === -1) { empty = 0; plate.steer(0); }
   }
-  /** Whether a leg has one: on every third or fourth, not where friends carry something great, nor where something hangs from one's own rope; never in the daily run or at school. */
+  /** Whether a leg has one: where a mission leads to it; else on every third or fourth, not where friends carry something great, nor where something hangs from one's own rope; never in the daily run or at school. */
   function looksOut(mode: string, roams: Roams | null, dt: number, t: number): void {
     const { run: now } = course, f = o.flight();
     // (After a crash in free flight one flies on near by, and it is still there.)
     if (now !== run && run?.free && now.free && ship && Math.hypot(f.x - ship.at.x, f.z - ship.at.z) < SEEN / 2) { run = now; now.ship = ship; }
-    if (now !== run) { run = now; lets(); work = null; hinted = false; if (now.free) { seed = Math.floor(Math.random() * 1e6); many = 0; waits = waitsFor(seed, 0); }
-      else { const { way, from } = course; if ((mode === "journey" || mode === "together") && from && way && !way.great && way.task.type !== "rope" && comesOn(course.dice, now.leg)) work = crossing(course.dice, now.leg, from, way.to); } }
+    if (now !== run) { run = now; lets(); work = null; hinted = false; errand = null; gave = -1; if (now.free) { seed = Math.floor(Math.random() * 1e6); many = 0; waits = waitsFor(seed, 0); }
+      // (What a way has promised comes, whatever else it is: along the line that was found before the card was shown.)
+      else { const { way, from } = course; if (way?.task.type === "ship") { sets(way.task.line, t - course.past); errand = newErrand(); } else if ((mode === "journey" || mode === "together") && from && way && !way.great && way.task.type !== "rope" && comesOn(course.dice, now.leg)) work = crossing(course.dice, now.leg, from, way.to); } }
     // (With friends a leg goes on after one's own crash, and also for whoever only looks on: they see the ship as long as the others do.)
     if (now.end && mode !== "together") { if (ship && now.end !== "landed") lets(); return; }
     if (now.free && mode === "free" && !ship && !work && (waits -= dt) < 0) { work = roaming(seed, many, f); }
@@ -174,9 +196,17 @@ export function createTrader(o: {
       const u = Math.min(1, (FAR - far) / (FAR - NEAR)) * Math.min(1, (up + 30) / 20), k = u * u * (3 - 2 * u); Object.assign(rel, seen); rel.vx -= at.vx * k; rel.vy -= at.vy * k; rel.vz -= at.vz * k; if (high && ship.under(seen.x, seen.z, seen.y) > -Infinity) rel.above = ship.over(seen); return rel;
     },
     inboard(p) { if (!ship) return; ship.into(p.x, p.y, p.z, spot); const w = DECK.wide / 2 - 0.25, l = DECK.long / 2 - 0.25; ship.outof(Math.min(w, Math.max(-w, spot.x)), 0, Math.min(l, Math.max(-l, spot.z)), spot); p.x = spot.x; p.y = spot.y; p.z = spot.z; },
+    get fetches() { return eases; },
+    leads(seen, on) {
+      if (!ship || !errand || errand.missed || !goods()) return null; const { goal } = course.run, stands = trader.holds(seen);
+      if (stands) { ship.outof(TABLE.x, 0, TABLE.z, spot); led.x = spot.x; led.y = spot.y + OVER; led.z = spot.z; led.name = T.toTable; const at = on ?? seen; led.far = Math.hypot(led.x - at.x, led.z - at.z); }
+      else { meetsIn(ship.line, ship.since, seen, meets); led.x = meets.x; led.y = meets.y + MARK; led.z = meets.z; led.name = T.theShip; led.far = Math.hypot(led.x - seen.x, led.z - seen.z); }
+      led.left = Math.hypot(led.x - goal.x, led.z - goal.z); return led;
+    },
     offer(at) {
-      if (!ship || !at || !life) return null; if (plate.open) return { says: T.leaveIt, act: closes }; if (greets > 0 || traded) return null;
-      ship.into(at.x, ship.at.y, at.z, spot); return Math.abs(spot.x - TABLE.x) < 2.3 && spot.z > TABLE.z + 0.2 && spot.z < TABLE.z + 0.5 + BEFORE ? { says: T.trade, act: opens } : null;
+      if (!ship || !at || !life) return null; if (plate.open) return { says: T.leaveIt, act: closes }; ship.into(at.x, ship.at.y, at.z, spot); if (!(Math.abs(spot.x - TABLE.x) < 2.3 && spot.z > TABLE.z + 0.2 && spot.z < TABLE.z + 0.5 + BEFORE)) return null;
+      // (What the ship has asked for comes first. Whoever has nothing else afterwards is not asked either.)
+      if (goods()) return { says: T.handOver, act: hands }; if (greets > 0 || traded || gave >= 0 && !givesOf(course.journey, course.way)) return null; return { says: T.trade, act: opens };
     },
     frame(dt, { mode, afoot, roams, decks }) {
       on = afoot; const f = o.flight(), { t } = f; if (trader.drill) { makes(1.5); return; } if (dt > 0) looksOut(mode, roams, dt, t);
@@ -190,7 +220,8 @@ export function createTrader(o: {
         const own = t - ship.since; if (!ahead && own + 240 > aheadTo) { ahead = foresee(ship.line, own - 30, aheadTo = own + 330); } if (ahead) { const until = performance.now() + 0.7; do { if (ahead.next().done) { ahead = null; break; } } while (performance.now() < until); }
         // (Whatever its shaders are still waiting for: nobody shall land on something they cannot see.)
         const far = Math.hypot(f.x - ship.at.x, f.y - ship.at.y, f.z - ship.at.z); if (!ready && far < 1200) { makes(8); if (asked) ready = true; }
-        if (!hinted && far < 1500 && there > 0.5 && course.run.inside < 0.2 && !course.run.end && o.first()) { hinted = true; o.tell(T.traderComes, 6); }
+        brought(f, dt);
+        if (!hinted && !errand && far < 1500 && there > 0.5 && course.run.inside < 0.2 && !course.run.end && o.first()) { hinted = true; o.tell(T.traderComes, 6); }
         // Those on deck.
         if (life && dt > 0 && far < 400) {
           const stands = trader.holds(f), s = o.size(); ship.into(f.x, f.y, f.z, spot); const craft: Stands | null = stands ? { x: spot.x, z: spot.z, turn: f.heading - ship.at.way, long: s.long, wide: s.wide } : null; let guest = null; if (afoot && stands) { ship.into(afoot.walker.x, afoot.walker.y, afoot.walker.z, spot); guest = { x: spot.x, z: spot.z, yaw: afoot.walker.yaw - ship.at.way }; }
