@@ -11,7 +11,7 @@ type Asked = "ice" | "animal" | "rescue" | "bellAlone" | "mastAlone";
 const SIGNS: Record<Lack | GainId | StrongId | WareId | "repair" | Huge | Asked, string> = {
   rope: "M16 7c7 0 11 3 11 7s-4 7-11 7S5 18 5 14s4-7 11-7zM16 11.500c3.500 0 5.500 1 5.500 2.500S19.500 16.500 16 16.500 10.500 15.500 10.500 14s2-2.500 5.500-2.500zM5 14v4c0 4 4 7 11 7 5 0 9-1.500 10.500-4M27 14c.5 6 1 9 4 12", lamp: "M12 10h8l3 12a7 4 0 0 1-14 0zM13 10c0-4 6-4 6 0M16 2.500v4.500M16 14c2.500 3 2.500 6 0 6.500-2.500-.5-2.500-3.500 0-6.500zM10 28.500h12", chart: "M4 7l8-3 8 3 8-3v21l-8 3-8-3-8 3zM12 4v21M20 7v21M6.500 14c2-2 3.500-1 5.500 1s4 2 6 0M22 17l4 4M26 17l-4 4",
   ice: "M7 12l9-5 9 5v10l-9 5-9-5zM7 12l9 5 9-5M16 17v10M11 21v3M21 28v2M12 29v1.5", animal: "M9 13C5 9 6 4 8 3c3 2 4 5 4 8M23 13c4-4 3-9 1-10-3 2-4 5-4 8M9 13c-1 5 2 8 3 12 1 3 7 3 8 0 1-4 4-7 3-12-4-3-10-3-14 0zM12.5 17v1.4M19.500 17v1.400M14.500 24.500h3",
-  rescue: "M16 29c-1-4 2-6 0-10s2-6 0-10M10 29h12M7 24c2 1 3 3 3 5M25 24c-2 1-3 3-3 5M16 9c-3-1-4-3-3-6M16 9c3 0 5-2 5-5", bellAlone: "M16 2v8M13 12h6M10 25c3-2 2-12 6-13 4 1 3 11 6 13zM8 25h16M16 25v3", mastAlone: "M16 2v27M9 14h14M11 22h10M9 14l2 8M23 14l-2 8",
+  rescue: "M16 9.500a3 3 0 1 0-.1 0zM16 9.500v10M16 12.500l6.500-7M16 12.500l-5 6M16 19.500l-3.500 8.500M16 19.500l3.500 8.500M25 3.500c1.500.8 2.500 2 3 3.500M22.500 1.500M9 28.500h14", bellAlone: "M16 2v8M13 12h6M10 25c3-2 2-12 6-13 4 1 3 11 6 13zM8 25h16M16 25v3", mastAlone: "M16 2v27M9 14h14M11 22h10M9 14l2 8M23 14l-2 8",
   heart: "M16 27C6 20 4 14 7 9c3-4 8-2 9 2 1-4 6-6 9-2 3 5 1 11-9 18zM9 16h4l2-4 3 8 2-4h4", feet: "M16 27c-6 0-7-4-4-7 2-3 6-3 8 0 3 3 2 7-4 7zM8 17a2 3 0 1 0-.1 0zM13.500 11a2 3 0 1 0-.1 0zM18.600 11a2 3 0 1 0-.1 0zM24 17a2 3 0 1 0-.1 0z",
   skin2: "M7 6h18v20H7zM3 13c5 0 6-4 11-4 5 0 5 5 1 5M3 20c6 0 8-3 14-3 6 0 6 6 1 6", quiet: "M4 20c6-10 14-13 24-14-2 9-9 15-19 16zM4 27l10-12M15 15l1 6M20 11l1 7",
   bell: "M4 3l12 7M28 3l-12 7M13 12h6M10 25c3-2 2-12 6-13 4 1 3 11 6 13zM8 25h16M16 25v3", mast: "M4 3l12 8M28 3l-12 8M16 11v18M9 16h14M11 23h10M9 16l2 7M23 16l-2 7", figure: "M4 2l12 8M28 2l-12 8M12 13c1-3 6-3 7 0M12 13l-4 1 4 2M19 13c1 5 6 7 8 6-2 5-6 6-9 6M12 16c-1 5 1 8 3 9M11 28h12",
@@ -30,6 +30,13 @@ export const signOf = (t: Task, what: Lack): Parameters<typeof sign>[0] => t.typ
 export const claws = (many: number, says: string): string => `<svg class="claws" viewBox="0 0 ${7 + 7 * many} 20" role="img" aria-label="${says}"><path d="${Array.from({ length: many }, (_, i) => `M${8 + 7 * i} 2c.8 6-1.600 11-5.500 16 2.200-5 3.700-10 3.700-15.500z`).join("")}"/></svg>`;
 export const MOON = `<svg class="moon" viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3a7.500 7.500 0 1 0 4 11A6.500 6.500 0 0 1 13 3z"/></svg>`;
 export const sign = (name: Lack | GainId | StrongId | WareId | "repair" | Huge | Asked): string => `<svg class="sign" viewBox="0 0 32 32" aria-hidden="true"><path d="${SIGNS[name]}"/></svg>`;
+/** The animal's face, by how it is: it sleeps, its ears hang; it listens; it is afraid, its ears laid back and its eyes wide; and it is beside itself. */
+export const FACES = [
+  "M9 13C6 11 3 13 2 18c4 1.500 7-.5 7.500-3M23 13c3-2 6 0 7 5-4 1.500-7-.5-7.500-3M9 13c-1 5 2 8 3 12 1 3 7 3 8 0 1-4 4-7 3-12-4-3-10-3-14 0zM10.800 18c.8 1 2.300 1 3.100 0M18.100 18c.8 1 2.300 1 3.100 0M14.500 24.500h3",
+  "M9 13C5 9 6 4 8 3c3 2 4 5 4 8M23 13c4-4 3-9 1-10-3 2-4 5-4 8M9 13c-1 5 2 8 3 12 1 3 7 3 8 0 1-4 4-7 3-12-4-3-10-3-14 0zM12.500 17v1.400M19.500 17v1.400M14.500 24.500h3",
+  "M9.500 13C7 8.500 3 7 1 7.500c.8 4 4 6.500 8 7.500M22.500 13c2.500-4.500 6.500-6 8.500-5.500-.8 4-4 6.500-8 7.500M9 13c-1 5 2 8 3 12 1 3 7 3 8 0 1-4 4-7 3-12-4-3-10-3-14 0zM12.500 19.200a1.700 1.700 0 1 0-.1 0zM19.500 19.200a1.700 1.700 0 1 0-.1 0zM14 25c1-1 3-1 4 0",
+  "M9.500 13.500C7 11 3 11 1 13c1.500 3 4.500 4 8 3M22.500 13.500c2.500-2.500 6.500-2.500 8.500-.5-1.500 3-4.500 4-8 3M9 13c-1 5 2 8 3 12 1 3 7 3 8 0 1-4 4-7 3-12-4-3-10-3-14 0zM12.300 20a2.300 2.300 0 1 0-.1 0zM19.700 20a2.300 2.300 0 1 0-.1 0zM16 24.200a2 1.600 0 1 0 .1 0zM16 2v4.500M9 2.500l2 4M23 2.500l-2 4",
+] as const;
 /** The other lands: a hill and its mirror image, a volcano, a gorge, a cliff over the waves. Only what is drawn inside, to be put where one likes. */
 export const LAND_SIGNS: Record<Land, string> = {
   salt: "M9 14l7-9 7 9M2 14h28M9 19l7 8 7-8M5 19h2M25 19h2", black: "M2 27L12 11h8l10 16zM12 11c2 3 6 3 8 0M16 7c-2-2 2-3 0-5",

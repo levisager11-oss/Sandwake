@@ -7,14 +7,22 @@ import type { Craft as Model } from "./render/craft";
 import type { LoadModel } from "./render/load";
 import type { LandscapeStage } from "./render/stage";
 import type { Load } from "./run/load";
-import { taken } from "./run/tow";
+import { stands, taken, type Tow } from "./run/tow";
+import { T } from "./ui/texts";
 
+/** From here on it is told how one brings it down (m). */
+const NEAR = 1000;
 export interface Towed { /** Every picture. */ show(body: Model, t: number, dt: number): void }
-export function createTowed(o: { stage: LandscapeStage; course: Course; build(what: "bell" | "mast"): LoadModel; wind(x: number, z: number): { x: number; z: number }; hauls(at: { x: number; y: number; z: number }, h: Heard, dt: number): void }): Towed {
-  const { stage, course } = o, spot = new Vector3(); let model: LoadModel | null = null, ready = false, asked = false, shown: Load | null = null;
+export function createTowed(o: { stage: LandscapeStage; course: Course; build(what: "bell" | "mast"): LoadModel; wind(x: number, z: number): { x: number; z: number }; hauls(at: { x: number; y: number; z: number }, h: Heard, dt: number): void; /** Says something for some seconds. */ tell(text: string, seconds: number): void }): Towed {
+  const { stage, course } = o, spot = new Vector3(); let model: LoadModel | null = null, ready = false, asked = false, shown: Load | null = null, told: Tow | null = null, much = 0;
+  /** Three times on a way it is said what to do with it, in a few words: once it hangs there, when the haven is near, and when it stands. */
+  function says(q: Tow): void {
+    if (q !== told) { told = q; much = 0; } const { run } = course; if (run.end || much > 2) return;
+    if (stands(q)) { if (q.load.up) { much = 3; o.tell(T.towStands, 4); } } else if (much < 1 && q.load.up) { much = 1; o.tell(T.towUp, 6); } else if (much < 2 && q.load.up && run.left < NEAR) { much = 2; o.tell(T.towDown, 9); }
+  }
   return {
     show(body, t, dt) {
-      const kind = course.ropes, load = course.tow?.load ?? null;
+      const kind = course.ropes, load = course.tow?.load ?? null; if (course.tow) says(course.tow);
       if (model && model.kind !== kind) { model.dispose(); model = null; }
       if (kind && !model) { model = o.build(kind); model.group.visible = ready = asked = false; stage.scene.add(model.group); }
       if (!model) return;

@@ -23,6 +23,8 @@ export interface Chase extends Shake {
   glass: number;
   /** 1 while something hangs far below on long ropes (run/load.ts): it steps back and up until one sees that as well, and whoever flies on its other side. */
   hangs: number;
+  /** That something, if it has to be in the picture: where it is, and on how long a rope (m). */
+  tows: { readonly x: number; readonly y: number; readonly z: number; readonly long: number } | null;
   /** How deep in the storm it is, 0 to 1: it is shaken there. */
   storm: number;
   /** Where the pilot's head would turn to (radians to the right and up from straight on), and how far it has turned. */
@@ -49,7 +51,9 @@ const smooth = (a: number, b: number, x: number): number => { const t = clamp((x
 const DEG = 180 / Math.PI;
 
 /** How far back it stands for what hangs below, how high over the aircraft (m), and how much farther down it looks (radians). */
-const HANGS = { far: 54, lift: 12.5, look: 0.24 };
+const HANGS = { far: 54, lift: 12.5, look: 0.24 }, /** and for what one carries alone, on a shorter rope: lower and nearer, so that one still sees where one flies. */ ALONE = { far: 43, lift: 6.2, look: 0.17, rope: 30 };
+/** What hangs there has to be seen: its foot (so far below its middle, m) no lower in the picture than this, for there are the wings and the numbers, and the aircraft no higher than this, and never higher than that (from the middle to the edge is 1). */
+const SEES = { foot: 1.6, low: 0.52, high: 0.62, top: 0.78 };
 
 /** Lowest height of the camera above the sand (m). */
 export const CLEAR = 1.4;
@@ -58,7 +62,7 @@ export function createChase(): Chase {
   // How far the aircraft has run away from the point the camera follows, and how fast.
   let lx = 0, ly = 0, lz = 0, mx = 0, my = 0, mz = 0;
   let vx = 0, vy = 0, vz = 0;
-  let far = 20, t = 0, shake = 0, lift = 0, blow = 0, skims = 0, back = 0, stood = 0;
+  let far = 20, t = 0, shake = 0, lift = 0, blow = 0, skims = 0, back = 0, stood = 0, tilt = 0, more = 0, swung = 0;
 
   const aimPitch = (f: Flight): number => {
     const v = Math.max(8, Math.hypot(f.vx, f.vy, f.vz));
@@ -66,12 +70,12 @@ export function createChase(): Chase {
   };
 
   const c: Chase = {
-    x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, look: 0, fov: 62, distance: 1, quick: 1, calm: false, storm: 0, glass: 0, hangs: 0, aim: null, glanceX: 0, glanceY: 0, lookX: 0, lookY: 0, round: 0, leans: 0, gentle: false,
+    x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, look: 0, fov: 62, distance: 1, quick: 1, calm: false, storm: 0, glass: 0, hangs: 0, tows: null, aim: null, glanceX: 0, glanceY: 0, lookX: 0, lookY: 0, round: 0, leans: 0, gentle: false,
     shakeX: 0, shakeY: 0, shakeR: 0,
 
     jolt(hard) { blow = Math.min(1.4, blow + hard); },
     reset(f) {
-      lx = ly = lz = mx = my = mz = 0; shake = 0; lift = 0; blow = 0; stood = 0; back = c.hangs; c.lookX = c.lookY = c.glanceX = c.glanceY = 0;
+      lx = ly = lz = mx = my = mz = 0; shake = 0; lift = 0; blow = 0; stood = 0; back = c.hangs; tilt = more = swung = 0; c.lookX = c.lookY = c.glanceX = c.glanceY = 0;
       vx = f.vx; vy = f.vy; vz = f.vz;
       far = 20; c.heading = f.heading; c.pitch = aimPitch(f); c.look = c.pitch; c.roll = 0;
     },
@@ -103,18 +107,19 @@ export function createChase(): Chase {
       back += (c.hangs - back) * ease(0.9);
       // (Whoever stands still in the air wants to see what lies below.)
       stood += (f.hang - stood) * ease(1.5);
-      const near = (1 + 0.42 * skims) * (18.1 + 10.6 * smooth(35, 115, speed) - 1.9 * smooth(20, 5, speed)) * c.distance * (1 + 0.24 * stood), wantFar = near + (Math.max(near, HANGS.far * (0.65 + 0.35 * c.distance)) - near) * back;
+      const hung = c.tows && c.tows.long < ALONE.rope ? ALONE : HANGS, near = (1 + 0.42 * skims) * (18.1 + 10.6 * smooth(35, 115, speed) - 1.9 * smooth(20, 5, speed)) * c.distance * (1 + 0.24 * stood), wantFar = near + (Math.max(near, hung.far * (0.65 + 0.35 * c.distance) * (1 + more)) - near) * back;
       far += (wantFar - far) * ease(1.8);
       // Close to the sand it comes down as well, so that the ground rushes by.
-      lift += (5.5 + 1.1 * smooth(30, 110, speed) - 1.2 * smooth(14, 3, f.above) * smooth(20, 40, speed) - 3.4 * skims + 4.6 * stood + (HANGS.lift / c.distance - 5.5) * back - lift) * ease(2.2);
+      lift += (5.5 + 1.1 * smooth(30, 110, speed) - 1.2 * smooth(14, 3, f.above) * smooth(20, 40, speed) - 3.4 * skims + 4.6 * stood + (hung.lift / c.distance - 5.5) * back - lift) * ease(2.2);
 
       // It looks a little below the way it flies, so that the aircraft sits near the middle.
-      const cp = Math.cos(c.pitch), sp = Math.sin(c.pitch), about = c.heading + c.lookX * c.round, sh = Math.sin(about), ch = Math.cos(about);
+      // (With something hanging below it does not climb and dive along: that always hangs straight down.)
+      const steep = c.pitch * (1 - 0.7 * back), cp = Math.cos(steep), sp = Math.sin(steep), about = c.heading + c.lookX * c.round, sh = Math.sin(about), ch = Math.cos(about);
       c.x = f.x - lx - sh * cp * far - sh * -sp * lift * c.distance;
       c.y = f.y - ly - sp * far + cp * lift * c.distance;
       c.z = f.z - lz + ch * cp * far + ch * -sp * lift * c.distance;
 
-      c.look = c.pitch * (1 - 0.35 * back) - 0.085 - 0.15 * skims - 0.16 * stood - HANGS.look * back;
+      c.look = c.pitch * (1 - 0.35 * back) - 0.085 - 0.15 * skims - 0.16 * stood - hung.look * back;
 
       // Never into the sand, neither here nor halfway to the aircraft.
       const here = world.ground(c.x, c.z) + CLEAR;
@@ -123,17 +128,28 @@ export function createChase(): Chase {
       if (c.y < least) c.y = least;
 
       // Speed opens the view. A narrow screen needs a taller one to see as much to the sides.
-      const wide = 60 + 21 * smooth(36, 118, speed);
+      const wide = 60 + 21 * smooth(36, 118, speed) + (c.tows ? 6 * back : 0);
       const across = 2 * Math.atan(Math.tan(wide / DEG / 2) * Math.max(aspect, 1.45)) * DEG;
       const least2 = Math.min(across, 64 + 0.4 * (wide - 60));
       const tall = 2 * Math.atan(Math.tan(least2 / DEG / 2) / aspect) * DEG;
       const fov = clamp(Math.max(wide, aspect < 1.2 ? tall : 0), 40, 96);
       c.fov += (fov - c.fov) * ease(2.6);
 
+      // What hangs from it stays in the picture, and so does the aircraft; if there is no room for both it steps back. All of it slowly: what swings there must not rock the view.
+      if (back > 0.01 && c.tows) {
+        const half = Math.tan(c.fov / DEG / 2), down = Math.atan(SEES.low * half), up = Math.atan(SEES.high * half), under = (x: number, y: number, z: number): number => Math.atan2(y - c.y, Math.max(6, (x - c.x) * sh - (z - c.z) * ch));
+        const load = under(c.tows.x, c.tows.y - SEES.foot, c.tows.z), own = under(f.x, f.y, f.z), least = own - up, most = load + down;
+        swung = clamp(0.5 * Math.atan2((c.tows.x - c.x) * ch + (c.tows.z - c.z) * sh, Math.max(6, (c.tows.x - c.x) * sh - (c.tows.z - c.z) * ch)), -0.28, 0.28) * back;
+        tilt += ((least > most ? (least + most) / 2 : clamp(c.look, least, most)) - c.look - tilt) * ease(1.8); more = clamp(more + clamp((own - load) / (up + down) - 0.94, -0.3, 0.3) * 1.6 * dt, -0.12, 0.4);
+      } else { tilt -= tilt * ease(1.8); swung = 0; }
+      c.look += tilt * back;
+      // (And before anything else one sees what one flies.)
+      if (back > 0.01 && c.tows) c.look = Math.max(c.look, Math.atan2(f.y - c.y, Math.max(6, (f.x - c.x) * sh - (f.z - c.z) * ch)) - Math.atan(SEES.top * Math.tan(c.fov / DEG / 2)));
+
       const rough = c.calm || f.crashed ? 0 : 0.5 * smooth(70, 125, speed) + 0.5 * smooth(9, 1, f.above) * smooth(25, 70, speed) + 0.4 * f.stalled + 0.35 * smooth(3.6, 6, Math.abs(f.load)) + (f.onSand ? 0.6 * smooth(3, 25, speed) : 0) + 1.3 * c.storm;
       shake += (rough - shake) * ease(7);
       // It turns there quickly and comes back slowly.
-      for (const [k, to] of [["lookX", c.calm && !c.gentle ? 0 : c.glanceX], ["lookY", c.calm && !c.gentle ? 0 : c.glanceY]] as const) c[k] += (to - c[k]) * ease(c.gentle ? 1.4 : Math.abs(to) > Math.abs(c[k]) ? 3.2 : 1.5);
+      for (const [k, to] of [["lookX", (c.calm && !c.gentle ? 0 : c.glanceX) + swung], ["lookY", c.calm && !c.gentle ? 0 : c.glanceY]] as const) c[k] += (to - c[k]) * ease(c.gentle ? 1.4 : Math.abs(to) > Math.abs(c[k]) ? 3.2 : 1.5);
       blow *= Math.exp(-3.1 * dt);
       const a = 0.0085 * shake + (c.calm ? 0.004 : 0.042) * blow;
       c.shakeX = a * noise(t * 13, 0, 5); c.shakeY = a * noise(t * 13, 7, 6); c.shakeR = a * 1.3 * noise(t * 9, 3, 7);

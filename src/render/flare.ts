@@ -267,7 +267,7 @@ export function createFlares(uniforms: Record<string, IUniform>): Flares {
         if (!burning && t - s.stop > STAYS) continue;
         const flicker = 0.80 + 0.13 * wander(t * 17, q) + 0.12 * wander(t * 41, q + 9), power = hard * flicker, x = s.x - origin.x, z = s.z - origin.z, far = Math.hypot(x - eye.value.x, s.y - eye.value.y, z - eye.value.z);
         // (From high up it lies on the dunes far round about, thin and red, but only where it is dark enough for that.)
-        if (power > 0.02 && far < 1500 && !(s.aloft && dark < 0.3)) card(GROUND, x, s.y, z, s.aloft ? 330 : 9 + 46 * dark, 0, 0, 0, power * (0.5 + 4.2 * dark) * (s.aloft ? smooth(0.3, 0.8, dark) : 1), Math.max(0.004, there * 0.9), s.aloft ? 0.016 : 1, 0);
+        if (power > 0.02 && far < 1500 && !(s.aloft && dark < 0.3)) card(GROUND, x, s.y, z, s.aloft ? 330 : 9 + 46 * dark, 0, 0, 0, power * (0.5 + 4.2 * dark) * (s.aloft ? 0.5 * smooth(0.3, 0.8, dark) : 1), Math.max(0.004, there * 0.9), s.aloft ? 0.016 : 1, 0);
         // (From kilometres away it would be a hair: it seems nearer than it is, the farther the more.)
         smoke(s, q * 100, t, power * (0.35 + 2.6 * dark), 0.07 - 0.058 * dark, Math.max(1, (far / 600) ** 0.68), Math.max(1, (far / 240) ** 0.84), origin);
       }

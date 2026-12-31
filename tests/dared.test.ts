@@ -58,7 +58,7 @@ describe("a way that has been chosen", () => {
       const w = g.choose(leg % 2 ? 1 : 2); expect(w.task.type).not.toBe("carry"); expect(w.task.type).not.toBe(last); last = w.task.type;
       // (Somebody who is stranded is no freight: they are paid for beside the cargo, once they sit behind one.)
       if (w.task.type === "rescue") { expect(g.course.freight).toBe(null); g.fly(3); g.course.host(true); g.land(); expect(g.plate!.saved).toBe(w.pays - w.cargo.worth); expect(g.plate!.brought).toBeGreaterThan(0); continue; }
-      expect(g.course.freight!.task).toBe(w.task); expect(g.course.load === null).toBe(w.task.type === "rope");
+      expect(g.course.freight!.task).toBe(w.task); expect(g.course.load === null).toBe(w.task.type === "rope" || w.task.type === "animal"); /* (What hangs on a rope is not lashed on, and the calf has its basket.) */
       g.fly(3); const { state } = g.course.freight!.cargo; g.land(); expect(g.plate!.brought).toBeGreaterThan(0.6 * w.pays * state); expect(g.plate!.brought).toBeLessThanOrEqual(w.pays); expect(g.plate!.what).toBe(w.task.type === "clock" || w.task.type === "rope" ? w.task.what : w.task.type);
     }
   }, 60000);
