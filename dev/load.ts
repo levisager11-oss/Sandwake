@@ -1,5 +1,5 @@
 // A page for looking at the great load: practice pilots carry it from one haven's table to the next, each in a game of its own with a net between them that
-// is as bad as one likes (dev/haulers.ts). What one sees is what one of these games sees. From the address: quality (0 to 3), hour, and as in the form load, kinds,
+// is as bad as one likes (dev/haulers.ts). What one sees is what one of these games sees. From the address: quality (0 to 4), hour, and as in the form load, kinds,
 // delay, who, eye; `time`: begin so many seconds into the flight. Drag to look round. With `bench` nothing is drawn by itself: `shot({ ... })` from outside takes
 // one picture after the other, see `Shot`.
 import { Vector3 } from "three";

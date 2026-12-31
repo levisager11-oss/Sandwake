@@ -40,6 +40,7 @@ import { createScraped } from "./scraped";
 import { createSignal } from "./signal";
 import { flock, raise } from "./raise";
 import { createLoadModel, type LoadModel } from "../load";
+import type { PerLevel, Quality } from "../stage";
 import type { LoadKind } from "../../run/load";
 import { puppetOf, readied } from "./puppet";
 import { createPaint, SHEETS } from "./sheets";
@@ -70,13 +71,13 @@ export interface PlacesModel {
   createFind(kind: FindKind): { group: Object3D };
   /** The great load that friends carry between them (see render/load.ts): it wears what the places wear. */
   createLoad(kind: LoadKind): LoadModel;
-  setLevel(level: number): void;
+  setLevel(level: Quality): void;
   /** Builds and paints what is near behind the loading screen, and gets everything else ready. */
   warm(x: number, z: number): Promise<void>;
   readonly numbers: { triangles: number; calls: number; build: number; worst: number; waiting: boolean };
   dispose(): void;
 }
-export interface PlacesOptions { level?: number; /** The skins of the rocks, if somebody has them already; otherwise they are painted once more. */ skins?: Texture }
+export interface PlacesOptions { level?: Quality; /** The skins of the rocks, if somebody has them already; otherwise they are painted once more. */ skins?: Texture }
 
 /** What only whoever stands before a place or in it sees: one more draw. */
 export interface Inside {
@@ -121,8 +122,10 @@ const KINDS: Partial<Record<PlaceKind, Drawn>> = {
   fallen: { raise: (m, p, zero) => raiseDown(m, p as FallenPlace, zero), close: (p) => ovals(p, (p as FallenPlace).way.solids), inside: createScraped },
 };
 
-/** A place is worked out from here on (m); in full from there on, and what can be taken. What is large is shown from farther away, and built a while before that. */
-const KNOWN = 5200, AHEAD = 600, seenFrom = (p: Place): number => KINDS[p.kind]?.seen ?? (KINDS[p.kind]?.looms || KINDS[p.kind]?.tall ? 4600 : Math.min(4600, 2600 + 40 * (reachOf(p) - 16))), FULLY = [35, 50, 75, 100] as const, MIDDLE = 700, SMALL = 160;
+/** A place is worked out from here on (m), and what can be taken is seen from there on. What is large is shown from farther away, and built a while before that. */
+const KNOWN = 5200, AHEAD = 600, seenFrom = (p: Place): number => KINDS[p.kind]?.seen ?? (KINDS[p.kind]?.looms || KINDS[p.kind]?.tall ? 4600 : Math.min(4600, 2600 + 40 * (reachOf(p) - 16))), MIDDLE = 700, SMALL = 160;
+/** Drawn in full from here on (m), for each level of quality. */
+export const FULLY: PerLevel = [35, 50, 75, 100, 200];
 /** Time for all of it in one picture (ms), and points sent to the graphics card in one. */
 const BUDGET = 1.4, SENT = 7000;
 /** A friend's wreck is wanted sooner than all else that lies there, by so much (m); and somebody on foot this near to one waits for it (m): then there is more time for it (ms). */
@@ -309,7 +312,7 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
     renew() { if (!taken.size) return; taken.clear(); for (const s of slots) if (s.place) clear(s); beat = 0; },
     createFind: (kind) => ({ group: lightOf(models.mesh(kind)) }),
     createLoad: (kind) => createLoadModel(kind, stuff.material, uniforms, past.uniforms, eye),
-    setLevel(l) { level = Math.max(0, Math.min(3, l)); stuff.level.value = level; },
+    setLevel(l) { level = l; stuff.level.value = level; },
     async warm(x, z) {
       const breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
       // All paint and all models at once: in flight either would hold up pictures.

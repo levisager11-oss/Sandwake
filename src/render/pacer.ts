@@ -39,6 +39,11 @@ export function stepFor(now: number, full: number): number {
   return i;
 }
 
+/** The picture never gets coarser than this (real pixels per CSS pixel), where the level has `full` of them. A phone has three, and one looks at it from close by: with less
+ * than this it is mush, and that is worse than now and then a late picture. A computer keeps one, as long as something else can give way (`last`: nothing can, the level is held or the lowest).
+ * But where its screen has no more than one, sharpness is all there is to give: then it is six tenths of what there would be. */
+export const leastOf = (full: number, touch: boolean, last: boolean): number => touch ? 1.2 : last ? Math.min(1, Math.max(0.6, 0.6 * full)) : 1;
+
 /** Whether the graphics card can be the reason that a frame takes `frame` seconds, if behind the loading screen a
  * picture took it `took` ms: heat makes it slower by half or to half its speed, not to a third. */
 export const blamed = (frame: number, took: number): boolean => took < 3 || frame * 1000 < took * 3;

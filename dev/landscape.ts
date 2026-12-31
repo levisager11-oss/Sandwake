@@ -1,7 +1,7 @@
 // A page for looking at the landscape alone. Everything comes from the address:
 //   x, z        place in the world (m)          up       height above the sand (m), or y (absolute)
 //   heading     degrees, 0 looks along -z       pitch    degrees, up is positive       fov
-//   hour        0 to 24                         quality  0, 1 or 2
+//   hour        0 to 24                         quality  0 to 4
 //   still       draw until complete, then stop and set window.__ready
 //   caster      a stand-in for the aircraft, this many metres ahead
 //   check       compare the drawn ground with height() and print it

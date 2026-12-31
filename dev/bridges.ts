@@ -1,4 +1,4 @@
-// A page for looking at the bridges, windows and pillars of the canyon in the real landscape. From the address: quality (0 to 3), hour.
+// A page for looking at the bridges, windows and pillars of the canyon in the real landscape. From the address: quality (0 to 4), hour.
 // From outside through `window.bridges`:
 //   shot(view)   places the eye, draws until everything is there, then resolves. view: kind and n, the how many-th of its kind (the nearest to where
 //                one comes out of the dunes first); at and look are along the gorge, up from the sea, across it, in the space of what stands there

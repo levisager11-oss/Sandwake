@@ -1,5 +1,6 @@
 // One flight from a landing place to the next with the storm behind: what the world is made of on
 // the way, what has been reached, and how it ends. No picture and no sound.
+import { liftAt, swellAt } from "../world/swell";
 import type { Controls, World } from "../core/types";
 import { step, type Flight } from "../flight/flight";
 import { alight, help, type Place } from "../flight/landing";
@@ -19,6 +20,7 @@ import { floorAt, landAt } from "../world/lands";
 import { afterTide, bears, newTide, type Tide } from "./tide";
 import { count, newScore, spoil, type Feel, type Score } from "./score";
 import { newWing, spare, type Wing } from "./wing";
+import type { Ship } from "./aboard";
 
 /** Length of the first leg, how much longer each following one is (m), and the lead at the start. */
 export const FIRST = 9500, MORE = 900, LEAD = 750;
@@ -77,6 +79,8 @@ export interface Run {
   leaves?: boolean;
   /** Something hangs from it on a rope: from where that stands to where its own feet are (m). The helping hand then leads that to the middle of the table, and it itself so much higher and so far beside (see run/load.ts). */
   hangs?: { x: number; y: number; z: number } | null;
+  /** A ship that flies here, on which one can land (see run/aboard.ts). */
+  ship?: Ship | null;
 }
 
 /** A place for the next table: open sand, about `far` away in a direction, not in the way of rock. */
@@ -115,11 +119,13 @@ export function newRun(f: Flight, heading: number, leg = 1, gap = LEAD, from: Ro
     who: f, tables, leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, thin: 1, calm: 0, free: false, storms: true, waits: null, wing: newWing(), helped: 0, rock: 999, rockSide: 0, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0, rules, harm: 0, shot: false, salt: newSalt(), embers: newEmbers(), tide: newTide(),
     world: {
       ground(x, z) {
-        let y = drifted(x, z, height(x, z), tables) + moundAt(x, z);
+        let y = drifted(x, z, height(x, z), tables) + moundAt(x, z) + swellAt(x, z);
         const near = nearRockTop(x, z, tables, run.who.y);
         if (near > y) y = near;
+        if (run.ship) y = Math.max(y, run.ship.under(x, z, run.who.y - run.who.spec.stand));
         return bears(run.who, x, z, y);
       },
+      lifts: (x, z) => liftAt(x, z),
       wind(x, y, z, t, o) {
         windAt(x, y, z, t, o);
         const { rules } = run; // (a rare part can change them on the way)
@@ -194,20 +200,21 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
     run.harm = run.inside * dt / HOLDS;
     run.caught += run.inside * dt;
   }
-  const { hangs } = run; run.helped = help(f, { x: goal.x + (hangs?.x ?? 0), z: goal.z + (hangs?.z ?? 0), top: goal.top + (hangs?.y ?? 0), r: goal.r }, mine, dt);
+  const { hangs, ship } = run, by = ship ? ship.aid(f, mine, dt) : -1; run.helped = by >= 0 ? by : help(f, { x: goal.x + (hangs?.x ?? 0), z: goal.z + (hangs?.z ?? 0), top: goal.top + (hangs?.y ?? 0), r: goal.r }, mine, dt);
   // (And down to a friend who waits to be fetched.)
-  if (run.waits && !run.helped) help(f, run.waits, mine, dt);
-  if (run.helped <= 0 && run.inside <= 0) alight(f, mine, run.world, dt); else f.alights = 0;
+  if (run.waits && !run.helped && by < 0) help(f, run.waits, mine, dt);
+  if (run.helped <= 0 && run.inside <= 0 && by < 0) alight(f, mine, run.world, dt); else f.alights = 0;
   const first = f.events.length, { salt } = run, tried = mine.beat > 0.3;
   overSalt(salt, f, f.y - f.above - f.spec.stand, dt);
   if (salt.bog) mine.x = mine.y = mine.beat = mine.fold = 0;
   const tired = f.strain;
-  step(f, mine, run.world, dt);
+  if (ship) ship.step(f, mine, run.world, dt); else step(f, mine, run.world, dt);
   if (run.wing.carries > 0) spare(run.wing, f, tired);
   feel.wing = run.wing.carries;
   if ((f.onSand || salt.bog) && crackle(salt, f, run.world.ground(f.x, f.z), tried, dt)) { f.events.push({ type: "breaks" }); run.hull -= 0.03 / tough; run.harm += 0.03; }
   else if (salt.bedded && f.above > 2.5) salt.bedded = false;
   touchRock(f, (x, y, z, o) => nearestStone(x, y, z, o, tables), touch);
+  if (ship) ship.bump(f, touch);
   const burns = overEmbers(run.embers, f, dt);
   if (burns > 0) { run.hull -= burns / tough; run.harm += burns; }
   run.rock = touch.near; run.rockSide = touch.side;
@@ -255,7 +262,7 @@ export function standStep(run: Run, f: Flight, at: { x: number; y: number; z: nu
   if (run.end) return 0;
   run.who = f; run.time += dt; run.harm = 0;
   still.ground = run.world.ground;
-  step(f, idle, still, dt); { const lost = flood(run, f, dt); if (lost !== "sunk") gnaw(run, f, lost); }
+  if (run.ship) run.ship.step(f, idle, still, dt, true); else step(f, idle, still, dt); { const lost = flood(run, f, dt); if (lost !== "sunk") gnaw(run, f, lost); }
   // What one sees and hears of it goes by where one is oneself.
   return weather(run, f, at, waits, dt);
 }
@@ -273,7 +280,7 @@ function weather(run: Run, f: Flight, at: { x: number; y: number; z: number }, p
   return at === f ? run.inside : depth(before(storm, f.x, f.y, f.z, f.t)) * run.thin;
 }
 /** The tide about the aircraft: "sunk" if it has come down into deep water, else what the hull has lost. */
-const flood = (run: Run, f: Flight, dt: number): "sunk" | number => afterTide(run.tide, f, f.onSand ? drifted(f.x, f.z, height(f.x, f.z), run.tables) + moundAt(f.x, f.z) : 0, dt);
+const flood = (run: Run, f: Flight, dt: number): "sunk" | number => afterTide(run.tide, f, f.onSand ? Math.max(drifted(f.x, f.z, height(f.x, f.z), run.tables) + moundAt(f.x, f.z), run.ship ? run.ship.under(f.x, f.z, f.y - f.spec.stand) : -Infinity) : 0, dt);
 /** The storm takes something from the hull, or the sea. */
 export function gnaw(run: Run, f: Flight, much: number): void {
   if (run.end || much <= 0) return;

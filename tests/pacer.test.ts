@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blamed, createPacer, SCALES, stepFor, tooMuch } from "../src/render/pacer";
+import { blamed, createPacer, leastOf, SCALES, stepFor, tooMuch } from "../src/render/pacer";
 
 /**
  * Runs the pacer on a pretend device for `seconds`: `work(scale)` is the time drawing a frame
@@ -205,5 +205,32 @@ describe("a phone that has slowed down", () => {
     const pacer = createPacer(() => true, () => true, true); let t = 0;
     while (t < 60) { const real = t < 15 ? 1 / 60 : [2 / 60, 2 / 60, 1.2 / 60, 1 / 60, 1 / 60][pacer.at]; pacer.tick(real); t += real; }
     expect(pacer.at).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("a level the player holds", () => {
+  /** A computer that would need `ms` for a picture at `full` pixels to a CSS pixel, on a screen of 60 a second. */
+  const fly = (p: ReturnType<typeof createPacer>, ms: number, seconds: number, full: number, least: number): number => {
+    let coarsest = Infinity;
+    for (let t = 0; t < seconds;) { const now = Math.max(Math.min(full, least), full * p.scale), frame = Math.max(1, Math.ceil((2 + (ms - 2) * (now / full) ** 2) * 0.06 - 1e-6)) / 60; p.tick(frame); t += frame; coarsest = Math.min(coarsest, now); }
+    return coarsest;
+  };
+  it("gives way in sharpness on a screen with one pixel to a CSS pixel, down to six tenths, and gets it back", () => {
+    const least = leastOf(1, false, true), p = createPacer(() => p.scale > least);
+    expect(least).toBeCloseTo(0.6);
+    // 34 ms with all pixels: twelve and a half with six tenths of them along each side.
+    expect(fly(p, 34, 40, 1, least)).toBeLessThan(0.75); expect(p.avg).toBeLessThan(1 / 55);
+    fly(p, 9, 200, 1, least); expect(p.scale).toBe(1);
+    // However slow it is, it never gets coarser than that.
+    expect(fly(p, 300, 60, 1, least)).toBeCloseTo(0.6); expect(p.scale).toBeGreaterThanOrEqual(0.6);
+  });
+  it("keeps one pixel at least where the screen has more, and a phone what it had", () => {
+    expect(leastOf(2, false, true)).toBe(1); expect(leastOf(2.6, false, true)).toBe(1); expect(leastOf(1.25, false, true)).toBeCloseTo(0.75);
+    expect(leastOf(0.8, false, true)).toBeCloseTo(0.6);
+    for (const full of [1.5, 2.6, 3]) for (const held of [true, false]) expect(leastOf(full, true, held)).toBe(1.2);
+  });
+  it("is what gives way: where the game chooses, the level does, and the picture stays sharp", () => {
+    const least = leastOf(1, false, false), p = createPacer(() => p.scale > least);
+    expect(fly(p, 60, 60, 1, least)).toBe(1); expect(p.spent).toBe(true); expect(SCALES[p.at]).toBe(1);
   });
 });

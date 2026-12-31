@@ -4,6 +4,7 @@
 import { ClampToEdgeWrapping, DataTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector4, WebGLRenderTarget, type IUniform, type Texture, type Vector3, type WebGLRenderer } from "three";
 import { drawInto, fill } from "./passes";
 import { HAZE_GLSL } from "./sky";
+import type { PerLevel, Quality } from "./stage";
 import { TURN_GLSL } from "./sure.glsl";
 import { MEAN } from "./storm/cloud.glsl";
 import { sharedVolume } from "./storm/volume";
@@ -157,7 +158,7 @@ vec4 cloudSky(vec3 d, vec3 eye, vec3 air, float strewn) {
 // in each picture, and what is drawn is only read from there. The eye flies on meanwhile. For each direction it is
 // worked out which place of the clouds lies there, and where that was seen from the place the dome was made for.
 
-const WIDTHS = [1536, 2560, 3072, 3072], TALL = 512, STRIPS = 60, STEPS = 26;
+export const WIDTHS: PerLevel = [1536, 2560, 3072, 3072, 4096]; const TALL = 512, STRIPS = 60, STEPS = 26;
 /** As if they were all this high the clouds are moved on while the eye does (m): in the middle of what one sees of them, so that neither feet nor heads stand double while one dome turns into the next. */
 const MEANT = HIGH + THICK * 0.3;
 /** Pictures from one strip to the next. A strip is hardly any work, but a phone that has slowed down (measured: iPhone 17,
@@ -202,7 +203,7 @@ export interface Dome {
   /** Works on the next dome; `whole`: all of it at once, because the light or the place has leapt; `rest`: a strip only in
    * every so many pictures (0: never). */
   update(renderer: WebGLRenderer, eye: Vector3, origin: { x: number; z: number }, whole: boolean, rest?: number): void;
-  setLevel(level: number): void;
+  setLevel(level: Quality): void;
   lost(): void;
   dispose(): void;
 }

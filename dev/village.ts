@@ -1,4 +1,4 @@
-// A page for looking at the sunken villages of the coast, in the real landscape. From the address: quality (0 to 3), hour.
+// A page for looking at the sunken villages of the coast, in the real landscape. From the address: quality (0 to 4), hour.
 // From outside through `window.village`:
 //   shot(view)   places the eye, draws until everything is there, then resolves. view: n, which of the bays; at and look are x, y, z in the village's own
 //                space, y over the sea; `foot`: at's y is over whatever one stands on there instead (looked for from `foot` metres up on). hour tells where

@@ -1,5 +1,5 @@
 // A page for looking at the rock islands alone, in the real landscape. From the address:
-//   quality     0 to 3          rocks    level of the rocks, otherwise the same
+//   quality     0 to 4          rocks    level of the rocks, otherwise the same
 //   hour        0 to 24         fly      metres per second: fly on ahead and count
 // and from outside through `window.rocks`:
 //   islands(kind, n)            the nearest islands of a kind, as plain numbers

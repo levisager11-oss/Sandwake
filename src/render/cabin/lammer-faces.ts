@@ -58,7 +58,7 @@ export function* draw(s: Sheets): Generator<void> {
   colour.fillStyle = "rgba(60,38,18,0.34)"; colour.fillRect(g.x + 32, g.y, 48, g.h);
   colour.fillStyle = EMBER; for (const x of [0, g.w - 20]) colour.fillRect(g.x + x, at(0), 20, at(300) - at(0));
   colour.fillStyle = IVORY.ink; colour.textAlign = "center"; colour.textBaseline = "middle"; colour.font = `39px ${LETTERS}`; colour.lineWidth = 4;
-  for (const [m, text] of [[2500, "2"], [1000, "1"], [300, ""]] as const) for (const x of [0, 81]) { line(colour, g.x + x, at(m), g.x + x + 31, at(m)); if (text) colour.fillText(text, g.x + (x ? 98 : 14), at(m) - 21); }
+  for (const [m, text] of [[2000, "2"], [1000, "1"], [300, ""]] as const) for (const x of [0, 81]) { line(colour, g.x + x, at(m), g.x + x + 31, at(m)); if (text) colour.fillText(text, g.x + (x ? 98 : 14), at(m) - 21); }
   yield;
   // The card in the bowl: a rose of sixteen, dark as deep water.
   const w = FACE.way, SEA: Dress = { ...IVORY, ground: "#1f2b30", ink: "#e0cfa8", form: "rgb(128,105,10)" }, all = (n: number, off = 0): number[] => Array.from({ length: n }, (_, i) => (i + off) * 360 / n);

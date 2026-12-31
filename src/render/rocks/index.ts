@@ -5,7 +5,7 @@
 // at most two milliseconds a picture, the nearest first.
 import { LOD, Matrix4, Vector3, type IUniform, type PerspectiveCamera, type Texture, type WebGLRenderer } from "three";
 import type { RocksModel } from "../api";
-import type { LandscapeStage } from "../stage";
+import type { LandscapeStage, PerLevel, Quality } from "../stage";
 import { height } from "../../world/dunes";
 import { CELL, FORMS, formOf, islandIn, type Island, type Rock } from "../../world/rocks";
 import { temperOf } from "../../world/havens";
@@ -28,7 +28,9 @@ const LATE = 3;
 const BUDGET = 2;
 /** What the levels of quality mean: quads are at least this far away, in their own widths; triangles in
  * all; and how far off the small parts of a wreck are drawn (m). */
-const FINE = [46, 56, 66, 84] as const, MOST = [48e3, 64e3, 80e3, 110e3] as const, WHOLE = [650, 1000, 1500, 1900] as const;
+export const FINE: PerLevel = [46, 56, 66, 84, 112], MOST: PerLevel = [48e3, 64e3, 80e3, 110e3, 200e3], WHOLE: PerLevel = [650, 1000, 1500, 1900, 2800];
+/** The most patches of one kind of rock there may be: all the triangles above in one kind, and a quarter more, for how fine they are follows slowly. (What finds no room is a hole in the rock.) */
+const ROOM = Math.ceil(MOST[4] / 128 * 1.25);
 
 interface Site { island: Island; key: string; stands: Stand[]; hulk: Hulk | null }
 
@@ -37,7 +39,7 @@ export interface Rocks extends RocksModel {
   readonly skins: Texture;
   /** Numbers for looking inside. Read only. */
   readonly numbers: { triangles: number; calls: number; waiting: number; build: number; worst: number; choose: number; bytes: number; sent: number };
-  setLevel(level: 0 | 1 | 2 | 3): void;
+  setLevel(level: Quality): void;
   /** Builds everything in sight behind the loading screen, in pieces of about 12 ms. */
   warm(x: number, z: number, tables: readonly Rock[]): Promise<void>;
 }
@@ -48,14 +50,14 @@ class Watcher extends LOD {
   override update(camera: never): void { this.look(camera as PerspectiveCamera); }
 }
 
-export function createRocks(uniforms: LandscapeStage["uniforms"], options: { level?: 0 | 1 | 2 | 3 } = {}): Rocks {
+export function createRocks(uniforms: LandscapeStage["uniforms"], options: { level?: Quality } = {}): Rocks {
   let level = options.level ?? 2;
   const all = (kind: keyof typeof KINDS) => Array.from({ length: FORMS[kind] }, (_, form) => ({ kind: KINDS[kind], form }));
   const broad = createSheet(512, all("cliff")), slim = createSheet(256, [...all("needle"), ...all("table")]);
   const skins = createSkins(), stands = createStands();
   const own: Record<string, IUniform> = { uNear: { value: 90 }, uLevel: { value: level }, uEye: { value: new Vector3() }, uClock: { value: 0 } }, eye = own.uEye.value as Vector3;
   const shared = { ...uniforms, ...own };
-  const chosenBroad = createPatches(1100), chosenSlim = createPatches(1100);
+  const chosenBroad = createPatches(ROOM), chosenSlim = createPatches(ROOM);
   const cliffs = createStone(broad, stands, chosenBroad, skins.texture, shared, own), needles = createStone(slim, stands, chosenSlim, skins.texture, shared, own);
   const blocks = createBlocks(broad, stands, skins.texture, shared);
   const hulks = createHulks(skins.texture, shared), marks = createMarks(skins.texture, shared), afloat = Array.from({ length: WRECKS }, () => ({ hulk: null as Hulk | null, sunk: 0, whole: false }));
@@ -70,7 +72,7 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
   // (`decks`: tables of timber; their village builds them, but masts and fire are the same.)
   const sites = new Map<string, Site>(), goals: Stand[] = [], decks: { rock: Rock; since: number }[] = [], empty = new Set<string>();
   const origin = { x: 0, z: 0 }, wanted: { i: number; j: number; d: number }[] = [];
-  let atI = NaN, atJ = NaN, px = 0, pz = 0, clock = 0, lived = 0, near = FINE[level] as number, looked = 0;
+  let atI = NaN, atJ = NaN, px = 0, pz = 0, clock = 0, lived = 0, near = FINE[level], looked = 0;
   const numbers = { triangles: 0, calls: 0, waiting: 0, build: 0, worst: 0, choose: 0, bytes: broad.bytes + slim.bytes + SKIN * SKIN * 4 * LAYERS * 4 / 3, sent: 0 };
   const layerOf = (k: Rock): number => k.kind === "table" ? FORMS.needle + formOf(k) : formOf(k);
   const sheetOf = (k: Rock) => k.kind === "cliff" ? broad : slim;

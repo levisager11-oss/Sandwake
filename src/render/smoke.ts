@@ -6,12 +6,13 @@ import { cellOf, FINE, POINTS } from "./clipmap";
 import type { Detail } from "./detail";
 import type { Ground } from "./ground";
 import { HAZE_GLSL } from "./sky";
+import type { PerLevel, Quality } from "./stage";
 import { WIND } from "../world/dunes";
 
 /** The ring whose crests smoke, how many sheets lie over each other, and the steps along one. */
 const RING = 4, SHEETS = 2, STEPS = 4;
 /** How many of the ring's cells along each side are searched, for each level of quality. */
-const GRIDS = [24, 32, 40, 56] as const;
+export const GRIDS: PerLevel = [24, 32, 40, 56, 80];
 
 const VERTEX = HAZE_GLSL + /* glsl */`
 precision highp sampler2DArray;
@@ -125,15 +126,15 @@ void main() {
 
 export interface Smoke {
   mesh: Mesh;
-  /** How far and how thick: 0 a third of it, 3 everything. */
-  setLevel(level: 0 | 1 | 2 | 3): void;
+  /** How far and how thick: 0 a third of it, 3 everything, 4 farther still. */
+  setLevel(level: Quality): void;
   update(camera: PerspectiveCamera, origin: { x: number; z: number }, ready: boolean): void;
   dispose(): void;
 }
 
 /** Takes the sand's own uniforms, so the time, the light and the ground are the same for both. */
 export function createSmoke(ground: Ground, detail: Detail, sand: Record<string, IUniform>): Smoke {
-  const first = { value: [0, 0] as number[] }, corner = { value: [0, 0] as number[] }, away = { value: [0, 0] as number[] }, size = { value: GRIDS[2] as number };
+  const first = { value: [0, 0] as number[] }, corner = { value: [0, 0] as number[] }, away = { value: [0, 0] as number[] }, size = { value: GRIDS[2] };
   const material = new ShaderMaterial({
     glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT,
     uniforms: { ...sand, uSlopes: { value: ground.slopes }, uVeil: { value: detail.veil }, uFirst: first, uCorner: corner, uAway: away, uGrid: size },

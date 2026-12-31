@@ -78,7 +78,7 @@ const GLEAM = 0.12, shines = (id: SailId | null): number => id === SEA ? GLEAM :
 export interface CraftOptions {
   /** false paints at half the size, for small memories: a quarter of the time and of the space. */
   fine?: boolean;
-  /** The level of quality, 0 to 3. */
+  /** The level of quality, 0 to 4. */
   level?: number;
   /** The sail it wears from the start. */
   sail?: SailId | null;

@@ -21,7 +21,7 @@ what was decided along the way is in [decisions](docs/decisions.md).
 | | Steer | Beat | Fold and dive | Glide |
 |---|---|---|---|---|
 | Phone | left thumb, anywhere on the left half | hold the right thumb | pull it down | let go |
-| Mouse | move | hold left | hold right | let go |
+| Mouse | point: the aircraft flies there | hold left | hold right | let go |
 | Keyboard | arrows or WASD | Space | Shift | let go |
 | Gamepad | left stick | right trigger or A | left trigger or B | let go |
 
@@ -46,7 +46,7 @@ npm run build    # the released game, into dist/, every path relative
 ```
 
 `npm run build:test` keeps the tuning sheet and the hooks for checks. In test builds
-`?quality=0` to `?quality=3` fixes the level of detail; without it the game measures the device while
+`?quality=0` to `?quality=4` fixes the level of detail (4 on computers only); without it the game measures the device while
 it loads and picks one itself, and there is a button for it. `?deeds` makes one earn the aircraft and the sails, which are all
 there in test builds, and the wrecks of the daily run are invented. `?hour=20.8` begins at that hour, at its own place.
 

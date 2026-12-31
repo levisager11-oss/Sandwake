@@ -10,17 +10,18 @@ import { placesNear } from "../../world/places";
 import { fillPatch, KINDS, newPatch, PATCH, RUINS, ruinIn, STRIDE, type Kind, type Patch, type Ruin } from "./place";
 import { INDEX_MOST, newHeap, POINTS_MOST, raise, settle, type Heap } from "./ruins";
 import { twigPictures } from "./shrub";
+import type { PerLevel, Quality } from "../stage";
 import { createRuinSun, sunUniforms } from "./sun";
 import { FRAGMENT, RUIN, RUIN_FAR, THING } from "./things.glsl";
 
 /** How far away things are seen (m), and the share of them that is drawn, for each level of quality. */
-const FAR = [360, 460, 600, 620] as const, SHARE = [0.35, 0.5, 0.85, 1] as const;
+export const FAR: PerLevel = [360, 460, 600, 620, 1000], SHARE: PerLevel = [0.35, 0.5, 0.85, 1, 1];
 /** Trees are the finest things here: on the lower levels only the near ones are drawn. */
-const TREES = [200, 250, 480, 620] as const;
-/** Squares along each side of the field that is kept. */
-const ACROSS = 12;
-/** The most of each kind in one picture. */
-const DRAWN: Record<Kind, number> = { stones: 420, shrubs: 520, trees: 40 }, MARKS = 760;
+export const TREES: PerLevel = [200, 250, 480, 620, 1000];
+/** Squares along each side of the field that is kept: it has to reach as far as one sees, wherever in the middle square the eye is. */
+const ACROSS: PerLevel = [12, 12, 12, 12, 18];
+/** The most of each kind in one picture, and of what they leave on the sand. The highest level has room for all there is, also in the canyon, where most grows. */
+const DRAWN: Record<Kind | "marks", number> = { stones: 420, shrubs: 520, trees: 40, marks: 760 }, ALL: typeof DRAWN = { stones: 1400, shrubs: 2200, trees: 360, marks: 2300 };
 /** Stones as near as this (m) are drawn finely for somebody on foot, so many at the most. */
 const CLOSE = 36, FINE = 18;
 /** Things keep away from the landing tables (m). */
@@ -31,7 +32,7 @@ export interface Scatter {
   /** Triangles sent for the last picture, and draw calls. */
   triangles: number;
   calls: number;
-  setLevel(level: 0 | 1 | 2 | 3): void;
+  setLevel(level: Quality): void;
   /** `all`: fill everything now, behind the loading screen or after a leap. */
   update(camera: PerspectiveCamera, origin: { x: number; z: number }, tables: readonly { x: number; z: number }[], all: boolean): void;
   dispose(): void;
@@ -88,7 +89,7 @@ export function createScatter(sand: Record<string, IUniform>, renderer: WebGLRen
   // The marks right after the sand, and then the things over them.
   const add = (mesh: Mesh, order: number): void => { mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.castShadow = mesh.receiveShadow = false; mesh.renderOrder = order; group.add(mesh); };
   for (const k of KINDS) {
-    const b = buffers[k] = new InstancedInterleavedBuffer(new Float32Array(DRAWN[k] * STRIDE), STRIDE);
+    const b = buffers[k] = new InstancedInterleavedBuffer(new Float32Array(ALL[k] * STRIDE), STRIDE);
     b.setUsage(DynamicDrawUsage);
     forms[k].setAttribute("aPlace", new InterleavedBufferAttribute(b, 4, 0)); forms[k].setAttribute("aMore", new InterleavedBufferAttribute(b, 4, 4));
     forms[k].instanceCount = 0;
@@ -100,7 +101,7 @@ export function createScatter(sand: Record<string, IUniform>, renderer: WebGLRen
   fineShape.setAttribute("aPlace", new InterleavedBufferAttribute(fine, 4, 0)); fineShape.setAttribute("aMore", new InterleavedBufferAttribute(fine, 4, 4));
   fineShape.instanceCount = 0;
   add(fineMesh, 0.4);
-  const markShapes = markShape(), marks = new InstancedInterleavedBuffer(new Float32Array(MARKS * STRIDE), STRIDE), markMesh = new Mesh(markShapes, markMaterial({ ...uniforms, uFade: fade, uTreeFade: trees }));
+  const markShapes = markShape(), marks = new InstancedInterleavedBuffer(new Float32Array(ALL.marks * STRIDE), STRIDE), markMesh = new Mesh(markShapes, markMaterial({ ...uniforms, uFade: fade, uTreeFade: trees }));
   marks.setUsage(DynamicDrawUsage);
   markShapes.setAttribute("aPlace", new InterleavedBufferAttribute(marks, 4, 0)); markShapes.setAttribute("aMore", new InterleavedBufferAttribute(marks, 4, 4));
   markShapes.instanceCount = 0;
@@ -120,15 +121,15 @@ export function createScatter(sand: Record<string, IUniform>, renderer: WebGLRen
   /** The ruin that lies ready in the heap. */
   let built: Ruin | null = null, loose = false;
 
-  const patches: Patch[] = Array.from({ length: ACROSS * ACROSS }, newPatch);
-  const frustum = new Frustum(), m = new Matrix4(), ball = new Sphere(), wrap = (a: number): number => ((a % ACROSS) + ACROSS) % ACROSS;
-  let level = 2, seenI = NaN, seenJ = NaN;
+  let level: Quality = 2, across = ACROSS[level], seenI = NaN, seenJ = NaN;
+  let patches: Patch[] = Array.from({ length: across * across }, newPatch);
+  const frustum = new Frustum(), m = new Matrix4(), ball = new Sphere(), wrap = (a: number): number => ((a % across) + across) % across;
 
   /** Fills missing squares, the nearest first. True if there was one. */
   function fill(ci: number, cj: number): boolean {
     let best: Patch | null = null, bi = 0, bj = 0, least = Infinity;
-    for (let j = cj - ACROSS / 2; j < cj + ACROSS / 2; j++) for (let i = ci - ACROSS / 2; i < ci + ACROSS / 2; i++) {
-      const p = patches[wrap(j) * ACROSS + wrap(i)];
+    for (let j = cj - across / 2; j < cj + across / 2; j++) for (let i = ci - across / 2; i < ci + across / 2; i++) {
+      const p = patches[wrap(j) * across + wrap(i)];
       if (p.ready && p.i === i && p.j === j) continue;
       const d = (i + 0.5 - ci) ** 2 + (j + 0.5 - cj) ** 2;
       if (d < least) { least = d; best = p; bi = i; bj = j; }
@@ -184,7 +185,13 @@ export function createScatter(sand: Record<string, IUniform>, renderer: WebGLRen
 
   const scatter: Scatter = {
     group, triangles: 0, calls: 0,
-    setLevel(l) { level = l; fade.value = FAR[l]; trees.value = TREES[l]; },
+    setLevel(l) {
+      level = l; fade.value = FAR[l]; trees.value = TREES[l];
+      if (across === ACROSS[l]) return;
+      // Another field: what lies in the old one already moves over.
+      const had = patches; across = ACROSS[l]; patches = Array.from({ length: across * across }, newPatch);
+      for (const p of had) if (p.ready) patches[wrap(p.j) * across + wrap(p.i)] = p;
+    },
     update(camera, origin, tables, all) {
       const x = camera.position.x + origin.x, z = camera.position.z + origin.z, ci = Math.round(x / PATCH), cj = Math.round(z / PATCH);
       origin2.value.set(origin.x, origin.z);
@@ -192,7 +199,7 @@ export function createScatter(sand: Record<string, IUniform>, renderer: WebGLRen
       filling = all;
       if (all) { while (fill(ci, cj)); } else fill(ci, cj);
       ruins(x, z, origin);
-      const far = FAR[level], share = SHARE[level];
+      const far = FAR[level], share = SHARE[level], room = level > 3 ? ALL : DRAWN;
       scatter.calls = ruinMesh.visible ? 1 : 0;
       const count = { stones: 0, shrubs: 0, trees: 0 }, paint = marks.array as Float32Array;
       const low = (sand.uNear?.value ?? 0) > 0;
@@ -209,11 +216,11 @@ export function createScatter(sand: Record<string, IUniform>, renderer: WebGLRen
           const k = KINDS[kind], from = p.data[k], to = buffers[k].array as Float32Array;
           for (let n = 0; n < p.count[k]; n++) {
             const o = n * STRIDE, ix = from[o], iz = from[o + 2], size = from[o + 3], dx = ix - x, dz = iz - z, reach = Math.min(k === "trees" ? TREES[level] : far, 160 + size * 700);
-            if (dx * dx + dz * dz > reach * reach || from[o + 5] % 1 > share && k !== "trees" || count[k] >= DRAWN[k]) continue;
+            if (dx * dx + dz * dz > reach * reach || from[o + 5] % 1 > share && k !== "trees" || count[k] >= room[k]) continue;
             if (near && tables.some((t) => Math.hypot(t.x - ix, t.z - iz) < CLEAR)) continue;
             const finely = low && k === "stones" && close < FINE && dx * dx + dz * dz < CLOSE * CLOSE, into = finely ? fine.array as Float32Array : to, at = (finely ? close++ : count[k]++) * STRIDE;
             for (let e = 0; e < STRIDE; e++) into[at + e] = from[o + e];
-            if (painted >= MARKS || dx * dx + dz * dz > reach * reach * 0.62) continue;
+            if (painted >= room.marks || dx * dx + dz * dz > reach * reach * 0.62) continue;
             const on = painted++ * STRIDE;
             for (let e = 0; e < STRIDE; e++) paint[on + e] = from[o + e];
             paint[on + 5] = kind + 4 * Math.floor(from[o + 5]) + from[o + 5] % 1;

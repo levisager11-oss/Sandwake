@@ -27,6 +27,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = "
 export interface Ui {
   /** Called once the player wants to fly. */
   onStart: () => void;
+  /** Where the mouse points in the world and where one is flying, as the picture shows it (-1 to 1 from the middle, y up); null: nowhere, or behind one. */
+  points(aim: { x: number; y: number } | null, way: { x: number; y: number } | null): void;
   /** Something on the tuning sheet changed. */
   onChange: () => void;
   /** The tuning sheet is about to show what is set. */
@@ -38,7 +40,7 @@ export interface Ui {
   /** The player has chosen a level of quality (-1: the game may choose). */
   onQuality: (level: number) => void;
   /** Shows which level the picture is drawn at now. */
-  level(now: number): void;
+  level(now: number, softer?: boolean): void;
   readonly sheetOpen: boolean;
   /** The aircraft or the lesson on the title, and the ways into the desert. */
   readonly chooser: Chooser;
@@ -115,7 +117,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
 
   const stick = el("div", "stick"), knob = el("i", "knob"); stick.append(knob);
   const pull = el("div", "pull"); pull.innerHTML = `<svg viewBox="-30 -30 60 90"><circle r="27"/><path d="M-9 38 L0 47 L9 38"/></svg>`;
-  const aim = el("div", "aim");
+  const aim = el("div", "aim"), nose = el("div", "nose"); let pointed = false;
 
   // --- Corner and sheet ------------------------------------------------------------------------
   const corner = el("div", "corner");
@@ -129,7 +131,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   view.setAttribute("aria-label", T.view); view.setAttribute("aria-pressed", "false"); view.hidden = true;
   view.addEventListener("click", () => { view.blur(); ui.onView(); });
   const veil = el("div", "veil"), note = el("p", "note"); note.hidden = true;
-  root.append(lid, aim, stick, pull, marks, hint, got, title, corner, view, sheet, veil, note, news);
+  root.append(lid, aim, nose, stick, pull, marks, hint, got, title, corner, view, sheet, veil, note, news);
 
   const menu = createMenu(root, s, { change: () => ui.onChange(), quality: (l) => ui.onQuality(l) });
   let started = false, open = false, inked = false, within = false, shut = 0, shownGot = -1, covered = 0, telling: ReturnType<typeof setTimeout> | undefined;
@@ -144,8 +146,13 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
     looks: false,
     ready(on) { go.classList.toggle("waits", !on); },
     blind: false,
+    points(to, at) {
+      if (pointed !== !!to) { pointed = !!to; aim.classList.toggle("far", pointed); } if (!to) { nose.classList.remove("on"); return; }
+      const w = root.clientWidth / 2, h = root.clientHeight / 2, put = (e: HTMLElement, q: { x: number; y: number }): void => { e.style.transform = `translate(${(w + Math.max(-0.97, Math.min(0.97, q.x)) * w).toFixed(1)}px, ${(h - Math.max(-0.95, Math.min(0.95, q.y)) * h).toFixed(1)}px)`; };
+      put(aim, to); aim.classList.add("on"); nose.classList.toggle("on", !!at); if (at) put(nose, at);
+    },
     onStart: () => {}, onChange: () => {}, onOpen: () => {}, onMeasure: async () => "", onGuest: () => {}, onQuality: () => {},
-    level(now) { menu.level(now); },
+    level(now, softer) { menu.level(now, softer); },
     get sheetOpen() { return open; },
     chooser, ways, choices, menu, onTitle: () => {}, onSchool: () => {},
     got(share) { const v = share === null ? -1 : Math.round(share * 60) / 60; if (v === shownGot) return; got.classList.toggle("on", v >= 0); if (v >= 0) got.style.transform = `translateX(-50%) scaleX(${v})`; shownGot = v; },
@@ -272,8 +279,8 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
     pull.classList.toggle("on", !!w);
     if (w) { pull.style.transform = `translate(${w.x0}px, ${w.y0 + Math.min(PULL * 1.4, Math.max(0, w.y - w.y0))}px)`; pull.classList.toggle("folded", c.fold > 0); }
     const mouse = input.source === "mouse" && input.pointer.on && !open && !input.walking;
-    aim.classList.toggle("on", mouse);
-    if (mouse) { const h = Math.min(root.clientWidth, root.clientHeight) * 0.42; aim.style.transform = `translate(${root.clientWidth / 2 + input.pointer.x * h}px, ${root.clientHeight / 2 - input.pointer.y * h}px)`; }
+    if (!pointed) aim.classList.toggle("on", mouse);
+    if (mouse && !pointed) { const h = Math.min(root.clientWidth, root.clientHeight) * 0.42; aim.style.transform = `translate(${root.clientWidth / 2 + input.pointer.x * h}px, ${root.clientHeight / 2 - input.pointer.y * h}px)`; }
   }
   return ui;
 }

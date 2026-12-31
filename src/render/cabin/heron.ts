@@ -51,7 +51,7 @@ function* draw(s: Sheets): Generator<void> {
   colour.fillStyle = EMBER; for (const x of [0, g.w - 9]) colour.fillRect(g.x + x, at(0), 9, at(300) - at(0));
   colour.fillStyle = "rgba(40,24,12,0.55)"; colour.fillRect(g.x + g.w * 0.27, g.y, g.w * 0.46, g.h);
   colour.strokeStyle = colour.fillStyle = IVORY.ink; colour.textAlign = "center"; colour.textBaseline = "middle"; colour.font = '25px "B612", sans-serif';
-  for (const [m, text] of [[2500, "2"], [1000, "1"], [300, ""]] as const) for (const way of [0, 1]) { const y = at(m); colour.lineWidth = 3; colour.beginPath(); colour.moveTo(g.x + way * g.w, y); colour.lineTo(g.x + (way ? g.w - 12 : 12), y); colour.stroke(); if (text && way) colour.fillText(text, g.x + g.w - 13, y - 15); }
+  for (const [m, text] of [[2000, "2"], [1000, "1"], [300, ""]] as const) for (const way of [0, 1]) { const y = at(m); colour.lineWidth = 3; colour.beginPath(); colour.moveTo(g.x + way * g.w, y); colour.lineTo(g.x + (way ? g.w - 12 : 12), y); colour.stroke(); if (text && way) colour.fillText(text, g.x + g.w - 13, y - 15); }
   // A letter, sealed; and the maker's plate.
   const l = FACE.letter;
   colour.fillStyle = "#cdb98f"; colour.fillRect(l.x, l.y, l.w, l.h); form.fillStyle = "rgb(128,215,0)"; form.fillRect(l.x, l.y, l.w, l.h);

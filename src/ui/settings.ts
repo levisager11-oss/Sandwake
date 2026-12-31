@@ -7,12 +7,12 @@ import type { Tries } from "../run/day";
 import { STARTS } from "../world/day";
 import { LANDS, type Land } from "../world/lands";
 
-export interface Settings { tuning: Tuning; distance: number; hour: number; invert: boolean; calm: boolean; sound: boolean; music: boolean; /** The stick on glass follows the thumb. */ trails: boolean; learned: boolean; landed: boolean; record: number;
+export interface Settings { tuning: Tuning; distance: number; hour: number; invert: boolean; calm: boolean; sound: boolean; music: boolean; /** The stick on glass follows the thumb. */ trails: boolean; /** One flies where the mouse points, or it is a stick. */ mouse: "aim" | "stick"; learned: boolean; landed: boolean; record: number;
   /** The hours of the last flights, so that the next one begins at another. */
   begun: number[];
   /** The aircraft flown last, and what has been done for the others (see run/deeds.ts). */
   craft: Craft; deeds: Deeds;
-  /** The level of quality the player has chosen, 0 to 3, or -1 to leave it to the game. */
+  /** The level of quality the player has chosen, 0 to 4 (on a phone 3), or -1 to leave it to the game. */
   quality: number;
   /** Flown from the pilot's place. */
   inside: boolean;
@@ -42,9 +42,12 @@ const KEY = "sandwake.settings.2";
 
 export const fresh = (): Settings => ({
   tuning: { ...NEUTRAL }, distance: 1, hour: STARTS[0], begun: [], invert: false,
-  calm: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, sound: true, music: true, trails: false, learned: false, landed: false, record: 0, quality: -1,
+  calm: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, sound: true, music: true, trails: false, mouse: "aim", learned: false, landed: false, record: 0, quality: -1,
   craft: "heron", deeds: { farthest: 0, loads: 0, shaken: 0, sea: 0 }, inside: false, walked: false, stones: 0, tiles: [], stood: false, lessons: [], asked: false, day: null, free: { hour: 16.6, storm: false, land: null }, roams: false, feats: { done: [], havens: 0 }, sails: {}, raiders: false, together: 0,
 });
+
+/** The highest level of quality there is here: the fifth is for computers. */
+export const highest = (): number => globalThis.matchMedia?.("(pointer: coarse)").matches ? 3 : 4;
 
 const num = (v: unknown, lo: number, hi: number, or: number): number => typeof v === "number" && v >= lo && v <= hi ? v : or;
 
@@ -53,7 +56,7 @@ export function load(text: string | null = read()): Settings {
   try {
     const o = JSON.parse(text ?? "{}") as Partial<Settings>;
     for (const k of Object.keys(s.tuning) as (keyof Tuning)[]) s.tuning[k] = num(o.tuning?.[k], 0.25, 2, s.tuning[k]); // (nothing flies without weight or power)
-    s.distance = num(o.distance, 0.6, 1.8, s.distance); s.record = num(o.record, 0, 1e7, 0); s.together = num(o.together, 0, 1e7, 0); s.quality = Math.round(num(o.quality, -1, 3, -1)); if (Array.isArray(o.begun)) s.begun = o.begun.filter((h) => typeof h === "number").slice(-4); // The hour itself is not kept.
+    s.distance = num(o.distance, 0.6, 1.8, s.distance); s.record = num(o.record, 0, 1e7, 0); s.together = num(o.together, 0, 1e7, 0); s.quality = Math.min(highest(), Math.round(num(o.quality, -1, 4, -1))); if (Array.isArray(o.begun)) s.begun = o.begun.filter((h) => typeof h === "number").slice(-4); // The hour itself is not kept.
     if (CRAFTS.includes(o.craft as Craft)) s.craft = o.craft!;
     s.deeds.farthest = Math.floor(num(o.deeds?.farthest, 0, 1e6, 0)); s.deeds.loads = Math.floor(num(o.deeds?.loads, 0, 1e6, 0)); s.deeds.shaken = Math.floor(num(o.deeds?.shaken, 0, 1e6, 0)); s.deeds.sea = Math.floor(num(o.deeds?.sea, 0, 1e6, 0));
     if (Array.isArray(o.lessons)) s.lessons = o.lessons.filter((l) => typeof l === "string" && l.length < 20).slice(0, 20);
@@ -64,6 +67,7 @@ export function load(text: string | null = read()): Settings {
     if (Array.isArray(o.feats?.done)) s.feats.done = FEATS.filter((id) => o.feats!.done.includes(id));
     s.feats.havens = Math.floor(num(o.feats?.havens, 0, 1e6, 0));
     for (const c of CRAFTS) { const id = o.sails?.[c]; if (hasSail(c, id)) s.sails[c] = id; }
+    if (o.mouse === "aim" || o.mouse === "stick") s.mouse = o.mouse;
     for (const k of ["asked", "invert", "calm", "sound", "music", "trails", "learned", "landed", "inside", "walked", "stood", "raiders"] as const) if (typeof o[k] === "boolean") s[k] = o[k];
   } catch { /* start fresh */ }
   return s;

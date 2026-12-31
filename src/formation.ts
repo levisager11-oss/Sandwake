@@ -28,11 +28,11 @@ export function stance(s: Flight): { rise: number; pitch: number } {
 }
 const how = { rise: 0, pitch: 0 };
 
-/** Puts a model where its flight is. */
-export function put(m: CraftModel, s: Flight, pose: Pose, origin: { x: number; z: number }, dt: number): void {
+/** Puts a model where its flight is. `lies`: so far it is turned back (see the camera). */
+export function put(m: CraftModel, s: Flight, pose: Pose, origin: { x: number; z: number }, dt: number, lies = 0): void {
   const { rise, pitch } = stance(s);
   m.group.position.set(s.x - origin.x, s.y + rise, s.z - origin.z);
-  m.group.rotation.set(pitch, -s.heading, -s.roll);
+  m.group.rotation.set(pitch, lies - s.heading, -s.roll);
   m.update(pose, s.speed, s.t, dt);
 }
 

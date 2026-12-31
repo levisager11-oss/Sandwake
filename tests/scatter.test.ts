@@ -96,7 +96,7 @@ describe("what lies on the sand", () => {
 
 describe("the scatter in flight", () => {
   it("follows a long flight on every level, with one, two or no ruins in sight, and never draws too much", () => {
-    for (const level of [0, 1, 2, 3] as const) {
+    for (const level of [0, 1, 2, 3, 4] as const) {
       const scatter = createScatter({}), camera = new PerspectiveCamera(64, 2.16, 0.4, 40000), origin = { x: 0, z: 0 };
       scatter.setLevel(level);
       let most = 0, calls = 0, seen = 0;
@@ -111,7 +111,7 @@ describe("the scatter in flight", () => {
       }
       expect(seen).toBeGreaterThan(100);
       expect(calls).toBeLessThanOrEqual(5);
-      expect(most, "level " + level).toBeLessThan(level < 2 ? 20000 : 60000);
+      expect(most, "level " + level).toBeLessThan(level < 2 ? 20000 : level < 4 ? 60000 : 90000);
       scatter.dispose();
     }
   }, 60000);

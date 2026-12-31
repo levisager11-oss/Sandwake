@@ -7,12 +7,16 @@
 export interface Vec3 { x: number; y: number; z: number }
 
 /** What the pilot asks for. x: right is +1. y: nose up is +1. beat and fold: 0 to 1. */
-export interface Controls { x: number; y: number; beat: number; fold: number }
+export interface Controls { x: number; y: number; beat: number; fold: number; /** Where somebody else holds the stick (the hand that flies where one points): how much the pilot means to hold the nose up, 0 to 1. */ pulls?: number }
+/** A direction in the world one points at. */
+export interface Aimed { yaw: number; pitch: number }
 
 /** The world as the flight model knows it. */
 export interface World {
   /** Height of the sand (m). */
   ground(x: number, z: number): number;
+  /** How fast the ground itself rises there (m/s): a wave goes through it. */
+  lifts?(x: number, z: number): number;
   /** The moving air (m/s) at a place and time, written into `out`. */
   wind(x: number, y: number, z: number, t: number, out: Vec3): Vec3;
 }

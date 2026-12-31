@@ -30,12 +30,16 @@ export interface Subject {
   insides(): Behind[];
   /** Into a haven and once through its hall: after how long (ms) the way in was open, the pictures while it was made ready, walking about, and looking up. null: it stays shut. */
   visit(b: Behind, fly: Subject["fly"], /** Only the hall, and only walking about. */ short?: boolean): Promise<{ ready: number; making: Flown; walks: Flown; up: Flown; /** The rooms round the hall, one after the other, and a storm over the roof. */ rooms: [string, Flown][] } | null>;
+  /** Onto the ship that flies, about on it and off again, some 35 seconds: its row. */
+  ship?(fly: Subject["fly"]): Promise<string>;
+  /** Past the whale, some 25 seconds: its row. */
+  whale?(fly: Subject["fly"]): Promise<string>;
 }
 
 export const mean = (l: number[]): number => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
 const share = (l: number[], k: number): number => [...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * k))] ?? 0;
 /** The mean, what 99 of 100 stay under, the longest, how many came late; and the processor's part. */
-const told = (f: Flown): string => mean(f.ms).toFixed(1) + "/" + share(f.ms, 0.99).toFixed(0) + "/" + Math.max(0, ...f.ms).toFixed(0) + " " + Math.round(100 * f.ms.filter((ms) => ms > 24).length / Math.max(1, f.ms.length)) + "% w" + mean(f.work).toFixed(1) + (f.held?.length ? " [held " + f.held.join("; ") + "]" : "");
+export const told = (f: Flown): string => mean(f.ms).toFixed(1) + "/" + share(f.ms, 0.99).toFixed(0) + "/" + Math.max(0, ...f.ms).toFixed(0) + " " + Math.round(100 * f.ms.filter((ms) => ms > 24).length / Math.max(1, f.ms.length)) + "% w" + mean(f.work).toFixed(1) + (f.held?.length ? " [held " + f.held.join("; ") + "]" : "");
 /** A picture that takes longer than this on the average (ms) does not come 60 times a second. */
 export const SMOOTH = 17.6, /** By day, and at night: both always the same, or two measurements cannot be compared. */ DAY = 13, NIGHT = 21.2;
 /** How long a land waits between being built and being drawn for the first time (s), to learn whether that makes a difference. */
@@ -50,10 +54,10 @@ function nearestWarm(land: Land | null, x: number, z: number): Haven | null {
   return null;
 }
 
-export async function measure({ stage, put, fly, visit, insides, hour }: Subject, say: (text: string) => void): Promise<string> {
+export async function measure({ stage, put, fly, visit, insides, hour, ship, whale }: Subject, say: (text: string) => void): Promise<string> {
   const lines: string[] = [], paced = stage.probe.pace, once: [string, () => Promise<string>][] = [];
   let at = 0;
-  const step = (name: string, more = false): void => say((more ? at : ++at) + " / " + (4 + LANDS.length * 4) + "  " + name);
+  const step = (name: string, more = false): void => say((more ? at : ++at) + " / " + (4 + LANDS.length * 4 + (ship ? 1 : 0) + (whale ? 1 : 0)) + "  " + name);
   const state = (l: Land): string => stage.numbers.lands[l];
   try {
     stage.probe.pace = false; lines.push("at " + DAY + " and " + NIGHT + " o'clock (it was " + hour(DAY).toFixed(1) + ")");
@@ -118,6 +122,9 @@ export async function measure({ stage, put, fly, visit, insides, hour }: Subject
     put(HOME.x, HOME.z, 0.6, 150); step("dunes again"); await fly(2.5); lines.push("dunes at the end " + told(await fly(6)));
     // Whatever was not smooth is done once more: a phone that was busy with something else for a while is not a haven that costs too much.
     for (const [name, f] of once) { step("once more: " + name); lines.push("once more: " + name + " " + await f()); }
+    // (At the very end: whatever it leaves on the graphics card can change none of the others.)
+    if (ship) { step("ship"); lines.push(await ship(fly).catch((e) => "ship: " + String(e).slice(0, 80))); }
+    if (whale) { step("whale"); lines.push(await whale(fly).catch((e) => "whale: " + String(e).slice(0, 80))); }
   } finally { stage.probe.pace = paced; hour(null); }
   if (stage.numbers.firsts.length) lines.push("first pictures: " + stage.numbers.firsts.join(", "));
   return lines.join("\n");

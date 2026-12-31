@@ -36,6 +36,10 @@ describe("a device that measures itself", () => {
     const said = await measure(d.subject, () => {}); expect(goes).toBe(2); expect(said).toMatch(/once more: dunes rooms loft 23\.0/); expect(said.split("once more")[1]).not.toContain("forge-b"); expect(said).not.toContain("once more: dunes hall");
     expect(await measure(device(25).subject, () => {})).toMatch(/once more: coast, inside 25\.0/);
   });
+  it("goes onto the ship that flies at the very end, and tells all the rest as without it", async () => {
+    const without = await measure(device(25, 9).subject, () => {}), d = device(25, 9), names: string[] = []; let after = -1; d.subject.ship = async () => { after = d.seen.length; return "ship: landing 25.0"; };
+    const said = await measure(d.subject, (n) => names.push(n)); expect(said).toBe(without + "\nship: landing 25.0"); expect(after).toBe(d.seen.length); expect(names.at(-1)).toMatch(/ship$/); expect(d.hours.at(-1)).toBe(null);
+  });
   it("says what was new in a picture that stood still, and nothing about the rest", () => {
     const was = { programs: 60, geometries: 200, textures: 40, strips: 0, work: 2 };
     expect(heldBy(3.25, 128.4, was, { ...was, programs: 62, textures: 39, work: 71.6 })).toBe("3.3s 128ms (work 72, programs +2, textures -1)");
