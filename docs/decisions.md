@@ -796,3 +796,27 @@ Over flat ground and in still air whoever pointed at the place came down on the 
 - **Tried and thrown away:** the storm held back only while one flies towards them (whoever overshot lost 700 m while turning round); half of the haste on hard and crazy ways alike (hard ones stayed too hard, crazy ones were flown home two times in three); a hand that takes everybody faster than 37 m/s (it changed landings nobody had complained about); one that also holds whoever pulls the nose up (they want to climb as often as to brake); a harder brake close by instead of an earlier one (it is a wall).
 - **Not changed:** an ordinary wreck in the desert has no helping hand, as before. Whoever comes there with 55 to 60 m/s and pulls the nose up climbs first and comes down on the second pass, some 50 to 60 seconds later.
 
+## 1.4: goods for the ship (from 2026-12-31)
+
+- **A mission like the others** (`ship`, the last number in `ASKS`): on a hard or a crazy way one takes water, oil or cloth to the trader's ship, is paid at the trader's table, and flies on. It comes up on 17 of 100 dangerous ways (with friends 20, for they have no ropes of their own), at every third haven, never twice running and never on both ways of a haven.
+- **The ship is found before the card is.** Whether there is room for it on a way is looked for while one still flies to the haven, right after whoever may be stranded there (`meetsSoon` in `src/run/passage.ts`): a millisecond and a half in all, twelve at the worst, in steps of which 999 in 1000 take less than one. Of 960 dangerous ways one had no room; there the way asks for something else. The line that was found is the line it flies along: nothing is drawn anew when one sets out, and all friends come to the same from the dice.
+- **On such a leg it comes whatever the third or fourth leg would say,** in the daily run too, once that has dangerous ways (`WAYS_FROM`). It crosses a hard way between 36 and 62 hundredths of it as ever, a crazy one between 30 and 46.
+- **The storm is slower on these ways, and holds back at the ship.** With the storm of the other missions a crazy one was over the ship before the pilot was: a Heron had 21 s on deck in the middle, and 4 of 24 came home. Now there is six tenths of the extra haste, as with a load on a rope, also for friends (`HELD_UP` in `src/run/dares.ts`); and from 420 m before the ship until one's feet leave its deck the storm comes at a quarter of its pace (not for whoever only flies through under it), as it does anyway for whoever is on foot. Friends need no new word for that: whoever brings goods says what whoever fetches somebody stranded says, and the storm waits for all. (With the nearer storm of a group 54 of 56 were paid on crazy ways, and 39 came home.)
+- **Real flights** (`tests/goodsgames.ts`: up to the deck, 18 to 26 s there, on to the haven; 24 legs for each aircraft and danger):
+
+| | Hard: paid on deck, and home | Seconds until the storm is there | Crazy: paid on deck, and home | Seconds until the storm is there |
+|---|---|---|---|---|
+| Swift | 24, 22 of 24 | 115 (one in ten 43) | 22, 18 of 24 | 58 (one in ten 30) |
+| Heron | 23, 22 of 24 | 74 (one in ten 27) | 24, 19 of 24 | 46 (one in ten 25) |
+| Lammer | 24, 20 of 24 | 111 (one in ten 53) | 22, 15 of 24 | 90 (one in ten 49) |
+| Shrike | 23, 16 of 24 | 191 (one in ten 69) | 23, 14 of 24 | 54 (one in ten 31) |
+| Fulmar | 23, 22 of 24 | 135 (one in ten 59) | 23, 20 of 24 | 80 (one in ten 48) |
+| Kestrel | 23, 22 of 24 | 81 (one in ten 41) | 22, 19 of 24 | 73 (one in ten 35) |
+
+- **That is easier than the other crazy ways** (73 of 100 come home; there 44 to 68 do), and stays so: what counts is paid halfway, and whoever sees that deck for the first time needs longer than a practice pilot. On crazy ways whoever takes 45 s on deck instead of 22 is still paid 70 times of 72, and comes home 44 times.
+- **Whoever flies past it is led on** when they are 600 m past it, fly away from it and nearer to the haven than it is, for six seconds; or when the storm has had the ship. Whoever turns round and comes nearer than 900 m is led to it after all.
+- **The mark stands over the ship itself.** The plan was to lead to where one will meet it. But one sees the ship from five kilometres off, and then the mark hung in the empty air beside it; and to fly straight at it takes only two seconds in a hundred longer, for it is slow. The mark says what it is and how far, and goes 200 m before the deck; on the thin line at the top a small ship stands where it crosses, and on the map over the cards as well. On deck the mark stands over the trader's table. After that it is the haven's again, with its name for some seconds.
+- **Paid means paid:** the marks go into the journey's sum and the record at that moment, and the load counts among those delivered. After that there is nothing on board that a haven or a second key could pay for. A journey alone does not outlive its page, so what is safe there is the record; with friends a new page only looks on until the next haven, and what the old one had earned stays in the sum of all.
+- **With friends** each hands over their own, and what it brings is divided like everything a leg brings.
+- **Whoever has nothing else to give is not asked to trade** once the goods are off. With a crate one has found the same key trades afterwards.
+- **Few words:** one line when one sets out, one when one is paid, one when the ship is gone; the plate has a line of its own for what the ship has paid, also after a crash.

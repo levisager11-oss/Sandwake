@@ -527,19 +527,23 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   }
 
   // --- Legs ------------------------------------------------------------------------------------
+  /** The best of the day, with so many points now. */
+  function dayBest(total: number): number {
+    dayOn(); const t = today(settings.day, day.id), best = tried ? Math.max(t.best, total) : t.best;
+    // (After midnight it is another day's list.)
+    if (tried) { settings.day = { ...t, best }; if (day.id === idOf(new Date())) score(total, "today"); } return best;
+  }
   const course = createCourse({
     flight: () => f, craft: () => SPECS[kind], settings, legUi, havenUi,
     onShaken: (many) => feats.shook(many), onJourney() { feats.begin(); novice = settings.record <= 0 && settings.together <= 0; }, onFlown: (danger, freight) => feats.flown(danger, freight),
     onEarned(c) { if (c !== "heron") feats.did(c); if (!given) ui.tell(T.isYours.replace("*", SPECS[c].name), T.waits); },
     onLanded() { titleView = course.way ? lookAcross() : chase.heading + 0.5; }, onAgain() { taken = true; }, onOut(dark) { input.center(); if (mode === "today") strew(); if (dark) { ui.veil(1); if (mode !== "together") stage.time = NIGHTFALL; void veiled(0, 1500); } },
     onRetry() { if (!underway) void flyToday(); },
+    onPaid(total) { if (mode === "today") dayBest(total); else score(total); },
     onOver(total, legs, brought) {
       if (course.run.end === "landed") feats.landed(legs, course.run.touch, stage.time, brought);
       if (mode !== "today") { score(total); score(legs, "havens"); return { best: settings.record, name: T.record }; }
-      dayOn();
-      const t = today(settings.day, day.id), best = tried ? Math.max(t.best, total) : t.best;
-      // (After midnight it is another day's list.)
-      if (tried) { settings.day = { ...t, best }; if (day.id === idOf(new Date())) score(total, "today"); if (f.crashed) reportFallen(day.id, { x: f.x, z: f.z, turn: f.heading, craft: day.craft, leg: course.run.leg }); }
+      const best = dayBest(total); if (tried && f.crashed) reportFallen(day.id, { x: f.x, z: f.z, turn: f.heading, craft: day.craft, leg: course.run.leg });
       return { best, name: T.dayBest };
     },
   });
@@ -648,7 +652,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       return { x: eye.x + ahead0.x * far, y: eye.y + ahead0.y * far, z: eye.z + ahead0.z * far };
     },
     told: room, feat: (id) => feats.did(id), build: (what) => places.createLoad(what),
-    hauls, over(points) { if (points > 0 && company.crew!.people.size > 1) score(points, "together"); settings.together = Math.max(settings.together, points); save(settings); return settings.together; }, deck: () => trader.told(afoot), slips: (by) => trader.ship?.slip(by), ship: () => trader.ship?.at ?? null, planks: trader.under, seats: trader.seats, brings: trader.brings, leave: () => toTitle(), dress: () => dress(), fetches: () => strangers.fetches, guest: () => strangers.aboard,
+    hauls, over(points) { if (points > 0 && company.crew!.people.size > 1) score(points, "together"); settings.together = Math.max(settings.together, points); save(settings); return settings.together; }, deck: () => trader.told(afoot), slips: (by) => trader.ship?.slip(by), ship: () => trader.ship?.at ?? null, planks: trader.under, seats: trader.seats, brings: trader.brings, leave: () => toTitle(), dress: () => dress(), fetches: () => strangers.fetches || trader.fetches, guest: () => strangers.aboard,
     copy: async (code) => { try { await navigator.clipboard.writeText(location.origin + location.pathname + "?room=" + code); return true; } catch { return false; } },
   });
 
@@ -1273,8 +1277,10 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (torch.turned) sound.lamp(torch.turned > 0);
     arms.update(haul.arms, afoot?.walker ?? null, cam, stage.camera.quaternion, run.inside, gloom, dt);
     for (const [q, m] of laid) m.position.set(q.x - stage.origin.x, q.y, q.z - stage.origin.z);
+    // (With goods for the trader's ship one is led there first.)
+    const led = flying ? trader.leads(seen, afoot?.walker ?? null) : null;
     if (cockpit.inside) {
-      const { raid } = course, to = run.free && chosen || run.goal, dx = to.x - seen.x, dz = to.z - seen.z;
+      const { raid } = course, to = run.free && chosen || led || run.goal, dx = to.x - seen.x, dz = to.z - seen.z;
       cockpit.show(seen, hands, { glass: chase.glass, ahead: calm ? Infinity : Math.max(0, run.ahead), inside: Math.max(calm ? 0 : run.inside, 0.7 * whales.pelts), goal: turnTo(seen.heading, Math.atan2(dx, -dz)), way: Math.hypot(dx, dz), lock: raid?.lock.share ?? 0, darts: raid?.left ?? 2, dark: Math.max(1 - smooth(5.9, 7, stage.time) * smooth(18.2, 17.1, stage.time), storm.gloom) }, dt);
     }
     body.group.updateMatrixWorld(); if (mode !== "together") towed.show(body, seen.t, dt);
@@ -1306,12 +1312,12 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     sound.update(seen, dt, around);
     if (flying) {
       // (On foot near the haven one is shown the way up to it.)
-      const up = mode === "together" && afoot ? company.ladder(afoot.walker) : null, mark = up ? { ...up, name: C.toLadder } : run.free ? chosen : null;
-      goal.set((mark ?? run.goal).x - stage.origin.x, mark ? mark.y + (up ? 5 : 14) : run.goal.top + 14, (mark ?? run.goal).z - stage.origin.z).applyMatrix4(stage.camera.matrixWorldInverse);
-      root.classList.toggle("finds", !!up);
+      const up = mode === "together" && afoot ? company.ladder(afoot.walker) : null, mark = up ? { ...up, name: C.toLadder } : run.free ? chosen : led;
+      goal.set((mark ?? run.goal).x - stage.origin.x, mark ? mark.y + (up ? 5 : mark === led ? 0 : 14) : run.goal.top + 14, (mark ?? run.goal).z - stage.origin.z).applyMatrix4(stage.camera.matrixWorldInverse);
+      root.classList.toggle("finds", !!up || !!led && !!afoot);
       const front = goal.z < 0;
       goal.applyMatrix4(stage.camera.projectionMatrix);
-      legUi.frame(run.free ? null : run, goal.x * 0.5 + 0.5, 0.5 - goal.y * 0.5, front, mark ? mark.name : course.way?.to.name, mark ? Math.hypot(mark.x - (up ? afoot!.walker : seen).x, mark.z - (up ? afoot!.walker : seen).z) : undefined);
+      legUi.frame(run.free ? null : run, goal.x * 0.5 + 0.5, 0.5 - goal.y * 0.5, front, mark ? mark.name : course.way?.to.name, led && !up && trader.holds(f) ? led.far : mark && mark !== led ? Math.hypot(mark.x - (up ? afoot!.walker : seen).x, mark.z - (up ? afoot!.walker : seen).z) : undefined, led);
     }
     { const tip = tells.frame(f, flying && taken && !still && !afoot && !eyes && !run.end, input.aiming, dt); if (tip && (advised <= 0 || advice === tip)) { advice = tip; advised = 0.2; } }
     ui.looks = !!company.watched || !!course.freight; /* (Whoever has something on board that minds is not taught how to fly.) */ if (atBoard) { atBoard = false; root.classList.remove("playing"); stonesUi.show(null); }

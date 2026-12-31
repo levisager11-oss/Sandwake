@@ -1,6 +1,7 @@
 // Between two legs: three tags to choose one from, first for the aircraft, then for the way. A tap,
 // an arrow key or the stick picks one; nobody has to read more than a few words.
 import type { Choice, StrongId, Way } from "../run/journey";
+import { crossesAt } from "../run/goods";
 import type { Gives, Offer } from "../run/trade";
 import { C } from "./crew-texts";
 import { claws, LAND_SIGNS, MOON, sign, signOf } from "./signs";
@@ -23,9 +24,9 @@ export interface HavenUi {
 export interface TradeUi extends HavenUi { trades(gives: Gives, list: Offer[], pick: (o: Offer) => void): void }
 
 const text = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-const n = (v: number): string => Math.round(v).toLocaleString("en").replace(/,/g, "’");
+export const n = (v: number): string => Math.round(v).toLocaleString("en").replace(/,/g, "’");
 /** In a few words what there is to bring. */
-const asks = ({ task: t, cargo: c }: Way): string => t.type === "clock" ? T[t.what] + ", " + (t.what === "ice" ? T.melts : T.spoils) : t.type === "glass" ? T.glass + ", " + T.fragile : t.type === "carry" ? T[c.what] + ", " + T[c.kind] : T[t.type === "rope" ? t.what : t.type];
+const asks = ({ task: t, cargo: c }: Way): string => t.type === "clock" ? T[t.what] + ", " + (t.what === "ice" ? T.melts : T.spoils) : t.type === "glass" ? T.glass + ", " + T.fragile : t.type === "ship" ? T.forShip.replace("*", T[c.what]) : t.type === "carry" ? T[c.what] + ", " + T[c.kind] : T[t.type === "rope" ? t.what : t.type];
 const km = (m: number): string => (m / 1000).toFixed(1) + " " + T.km;
 
 /** The small wave that leads to the next tile (inside/trail.ts). */
@@ -47,6 +48,8 @@ export function chartOf(x: number, z: number, storm: number, list: readonly Way[
     // Rock on the way: small teeth beside the line.
     const teeth = Math.round(w.rock * 6 * Math.sqrt(low));
     for (let k = 0; k < teeth; k++) { const q = (k + 1.4) / (teeth + 1.6), tx = mid + (px - mid) * q + (k % 2 ? 10 : -10), ty = base + (py - base) * q; lines += `<path class="tooth" d="M${(tx - 4).toFixed(1)} ${(ty + 3).toFixed(1)}l4-9 4 9z"/>`; about(tx, ty - 1, 4, 0.4); }
+    // Where the ship crosses it that one is to bring something to.
+    if (w.task.type === "ship") { const q = crossesAt(w.task.line, { x, z }, w.to), u = 1 - q, sx = u * u * mid + 2 * u * q * qx + q * q * px, sy = u * u * base + 2 * u * q * qy + q * q * py; lines += `<path class="meets r${i}" d="M${(sx - 8).toFixed(1)} ${sy.toFixed(1)}h16l-2 5h-12zM${(sx - 6).toFixed(1)} ${sy.toFixed(1)}c-1-5-3-7-6-8M${(sx + 6).toFixed(1)} ${sy.toFixed(1)}c1-5 3-7 6-8M${sx.toFixed(1)} ${sy.toFixed(1)}v-9l4 2-4 2"/>`; about(sx, sy - 2, 8, 0.8); }
   });
   for (const [i, { w: { to }, px, py, twin }] of towns.entries()) {
     if (twin < i) continue;
@@ -100,7 +103,7 @@ export function createHavenUi(root: HTMLElement): TradeUi {
       box.className = list.length > 3 ? "choice map four" : "choice map";
       // (It is given what room the tags leave it, and so it is drawn once that is known, and anew when one turns one's phone.)
       const picture = `<svg class="chart" aria-hidden="true"></svg>`; draw = () => { const e = box.querySelector(".chart")!, { width, height } = e.getBoundingClientRect(); if (!width || !height) return; /* (Its letters stay as large as they are, however wide it is.) */ const W = Math.max(300, Math.round(width / 1.13)), H = Math.round(W * height / width); e.setAttribute("viewBox", `0 0 ${W} ${H}`); e.innerHTML = chartOf(x, z, storm, list, W, H); onMark(at); };
-      onMark = (i) => { box.querySelectorAll(".route, .town").forEach((e) => e.classList.toggle("lit", e.classList.contains("r" + i) || e.classList.contains("t" + i))); };
+      onMark = (i) => { box.querySelectorAll(".route, .town, .meets").forEach((e) => e.classList.toggle("lit", e.classList.contains("r" + i) || e.classList.contains("t" + i))); };
       show(T.chooseWay, picture, list, (w) => `<span class="top">${sign(w.great ?? signOf(w.task, w.cargo.what))}${w.dark ? MOON : ""}${w.great ? "" : claws(w.danger + 1, T[`danger${w.danger}`])}</span><span><b>${text(w.to.name)}${ui.leads?.(w.to) ? WAVE : ""}</b><i>${km(w.far)}, ${w.to.land ? T[(w.to.land + "Way") as "saltWay"] : w.rock < 0.12 ? T.openSand : w.rock < 0.4 ? T.someRock : T.muchRock}</i><i>${w.great ? `<em>${C[w.great]}</em>` : asks(w)}</i><b class="pays">${n(w.pays)}</b></span>`, pick, on);
     },
     trades(g, list, pick) {

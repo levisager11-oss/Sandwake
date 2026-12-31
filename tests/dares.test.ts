@@ -25,7 +25,7 @@ const LANDS: Record<Craft, number> = { swift: 33, heron: 34, lammer: 53, shrike:
  * down. (From some five hundred real flights to them, rescuing.ts, 31 December 2026.) */
 const STOP: Record<Craft, number> = { swift: 49, heron: 49, lammer: 61, shrike: 46, fulmar: 51, kestrel: 49 }, WAITS = 36, ON = 850, AGAIN = 0.25, ROUND = 42, TURNS = 24;
 /** How whole a mission arrives with them. */
-const WHOLE: Record<Way["task"]["type"], number> = { carry: 1, clock: 1, glass: 0.8, animal: 0.85, rope: 0.85, rescue: 1 };
+const WHOLE: Record<Way["task"]["type"], number> = { carry: 1, clock: 1, glass: 0.8, animal: 0.85, rope: 0.85, rescue: 1, ship: 1 };
 interface Flown { there: boolean; brought: number; flown: number }
 function flies(w: Way, leg: number, seed: number, craft: Craft, danger: Danger, won = 900): Flown {
   const luck = (k: number): number => rand2(seed, leg * 31 + k, 777), spread = Math.sqrt(-2 * Math.log(luck(1) + 1e-9)) * Math.cos(2 * Math.PI * luck(2)), v = Math.max(20, SPEED[craft] * (w.task.type === "rope" ? 0.97 : 1) + SPREAD * spread);
