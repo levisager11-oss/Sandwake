@@ -95,7 +95,7 @@ import type { CargoKind } from "./run/journey";
 import type { Raider, RaidEvent } from "./run/raiders";
 import { anyStart, later, nextStart, placeAt, STARTS } from "./world/day";
 import { drifted, nearest, type Near } from "./world/rocks";
-import { steer } from "./flight/aiming";
+import { drift, steer } from "./flight/aiming";
 import { createCloseness, OPEN } from "./walk/close";
 import { besideOnTop, rim, topUnder } from "./walk/tops";
 import { look, sightFor } from "./walk/eyes";
@@ -1116,7 +1116,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     // (The mouse points while the aircraft is in one's own hands. Before that, and while the keys steer, it points where one flies.)
     input.busy = flying; input.aims = flying && taken && !still && !afoot && !stay.on && fell < 0 && !course.run.end && !ui.sheetOpen && !company.carried && !company.watched && !letting;
     if (!input.aiming) { const v = Math.hypot(f.vx, f.vz); input.aim.reset(f.heading, f.onSand || v < 6 ? 0 : Math.atan2(f.vy, v)); } else if (cockpit.inside) input.aim.within(f.heading, 0.7);
-    chase.aim = input.aiming && !cockpit.inside ? input.aim : null;
+    chase.aim = input.aiming && !cockpit.inside ? input.aim : null; chase.drift = drift(f);
     if (!photo.isOpen && !map.isOpen && !ui.menu.isOpen) input.update(Math.min(real, LONGEST));
     if (flying) since += dt;
     if (course.run.end && !guest && fell < 0 && since > 1 && !still && course.wait(input.controls, dt, input.source === "keys" ? 0.08 : input.source === "pad" ? 0.55 : 0)) company.out();
@@ -1174,7 +1174,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     // Where one points, and where one is flying: both lie on the world, not on the glass.
     if (input.aiming) { const c = stage.camera, on = (yaw: number, pitch: number): { x: number; y: number } | null => { pointed.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)); if (pointed.dot(c.getWorldDirection(looks)) < 0.1) return null; pointed.multiplyScalar(4000).add(c.position).project(c); return { x: pointed.x, y: pointed.y }; }; ui.points(on(input.aim.yaw, input.aim.pitch), Math.hypot(seen.vx, seen.vz) > 6 ? on(Math.atan2(seen.vx, -seen.vz), Math.atan2(seen.vy, Math.hypot(seen.vx, seen.vz))) : on(seen.heading, seen.pitch)); } else ui.points(null, null);
     const { run, world, tables, calm } = course;
-    put(body, seen, pose, stage.origin, dt); trader?.show(seen.t, stage.origin, flying && taken && !afoot && !course.run.end);
+    put(body, seen, pose, stage.origin, dt, cockpit.inside ? 0 : chase.lies); trader?.show(seen.t, stage.origin, flying && taken && !afoot && !course.run.end);
     formation.show(between, stage.origin, dt); teaching.show(between, stage.origin, stage.dim, dt);
     if (mode === "together") { if (company.aloft) body.group.visible = !company.watched && !company.carried && !company.downed; body.group.updateMatrixWorld(); company.after(dt, !flying); }
     if (stage.numbers.quality !== level) {

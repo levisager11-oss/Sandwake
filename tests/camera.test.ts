@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { World } from "../src/core/types";
 import { createFlight, step } from "../src/flight/flight";
-import { HERON } from "../src/flight/spec";
+import { drift, steer } from "../src/flight/aiming";
+import { CRAFTS, HERON, SPECS } from "../src/flight/spec";
 import { CLEAR, createChase } from "../src/render/camera";
 import { windAt } from "../src/world/air";
 import { height } from "../src/world/dunes";
@@ -52,4 +53,18 @@ describe("the camera", () => {
     expect(calm.leant).toBe(0);
     expect(calm.shook).toBe(0);
   });
+  it("shows an aircraft that flies straight at what one points at lying straight in the picture, whichever way the wind comes from", () => {
+    const turn = (a: number, b: number): number => Math.atan2(Math.sin(a - b), Math.cos(a - b)) * 57.3;
+    for (const kind of CRAFTS) for (const yaw of [0, 1.57, 3.14, 4.71]) {
+      const f = createFlight(SPECS[kind], { x: 3000, y: height(3000, -8000) + 120, z: -8000, heading: yaw, speed: 44 }), c = createChase(), hands = { x: 0, y: 0, beat: 0, fold: 0 }, what = kind + " " + yaw; c.reset(f); let n = 0, crooked = 0, nose = 0, ring = 0, jump = 0, was = 0;
+      for (let i = 0; i < 40 * 60; i++) {
+        for (let k = 0; k < 2; k++) { hands.beat = f.y - height(f.x, f.z) < 110 ? 1 : 0; steer(f, { yaw, pitch: 0 }, hands); step(f, hands, dunes, 1 / 120); f.events.length = 0; }
+        c.aim = { yaw, pitch: 0 }; c.drift = drift(f); c.update(f, dunes, 16 / 9, 1 / 60); jump = Math.max(jump, Math.abs(c.lies - was)); was = c.lies;
+        if (i > 12 * 60) { n++; crooked += turn(f.heading - c.lies, c.heading); nose += Math.abs(turn(f.heading, c.heading)); ring += Math.abs(turn(yaw, c.heading)); }
+      }
+      expect(f.crashed, what).toBe(false); expect(nose / n, what + ": its nose is held into the wind").toBeGreaterThan(1.5); expect(Math.abs(crooked / n), what + ": and nobody sees that").toBeLessThan(0.5); expect(ring / n, what + ": one looks along where one points").toBeLessThan(0.5); expect(jump * 57.3, what).toBeLessThan(0.3);
+      // Whoever takes the stick sees it as it lies.
+      c.aim = null; for (let i = 0; i < 120; i++) c.update(f, dunes, 16 / 9, 1 / 60); expect(Math.abs(c.lies)).toBeLessThan(0.003);
+    }
+  }, 30000);
 });
