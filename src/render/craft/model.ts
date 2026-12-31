@@ -217,7 +217,7 @@ function assemble(kit: Kit, stock: Stock, level: number): Craft {
   function saddle(out: Float64Array | null): boolean {
     if (!!out !== laden) { laden = !!out; skin.tied = laden ? 1 : folded; dress(); } if (!out) return false;
     // (Whoever sits down behind the pilot has it moved out of their way.)
-    const { z: z0, behind, k, top } = kit.saddle!, z = z0 + (behind - z0) * folded, rise = top(z + 0.3) - top(z - 0.3), f = pitch(place(spare, 0, top(z), z), Math.atan2(-rise, 0.6)), m = machine.matrixWorld.elements; machine.updateWorldMatrix(true, false); // (one array, renewed in place)
+    const { z: z0, behind, k, top } = kit.saddle!, z = z0 + (behind - z0) * folded, rise = top(z + 0.3) - top(z - 0.3), f = pitch(place(spare, 0, top(z), z), Math.atan2(-rise, 0.6)), m = machine.matrixWorld.elements; machine.updateWorldMatrix(true, false, true); // (one array, renewed in place)
     for (let r = 0; r < 4; r++) for (let i = 0; i < 3; i++) out[r * 3 + i] = (m[i] * f[r * 3] + m[4 + i] * f[r * 3 + 1] + m[8 + i] * f[r * 3 + 2]) * (r < 3 ? k : 1) + (r < 3 ? 0 : m[12 + i]);
     return !within0;
   }
